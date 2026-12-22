@@ -23,8 +23,9 @@ dependencies = [
 dev = [
     # for testing
     "pytest==9.2.0",
-    # for linting and formatting
+    # for linting, formatting, and commit hooks
     "ruff==0.17.8",
+    "pre-commit==4.7.0",
 ]
 scripts = [
     # used by the card generation script

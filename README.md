@@ -53,6 +53,9 @@ Python linting and formatting checks can be run with:
     uv run ruff check .
     uv run ruff format --check .
 
+`make local-install` also installs a Git pre-commit hook that runs Ruff on staged Python files. To install the hook
+without reinstall dependencies, run `make install-hooks`.
+
 ## Roadmap
 
 You can see the planned roadmap and the progress in the project issues, organized in weekly milestones.
