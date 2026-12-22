@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from importlib import resources
@@ -9,6 +10,7 @@ from fastapi import FastAPI
 
 import backend.sql
 from backend.config import Config
+from backend.migrations import apply_migrations
 
 config = Config()
 
@@ -36,9 +38,12 @@ async def _open_connection() -> aiosqlite.Connection:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.debug(
-        'App did startup, opening sqlite database %s',
+        'App did startup, migrating sqlite database %s',
         config.sqlite_db_path,
     )
+    version = await asyncio.to_thread(
+        apply_migrations, config.sqlite_db_path)
+    logger.debug('Database is at schema version %s', version)
     conn = await _open_connection()
     await conn.close()
     yield

@@ -2,21 +2,17 @@ Script to initialize the database with the card data.
 
 Once you used the `generate_cards` script you'll want to put them in a DB to run the web app.
 
-First, create a local SQLite database file and apply the schema:
-
-    sqlite3 grammar_quiz.sqlite3 < schema.sql
-
-If the `sqlite3` command is not installed, you can use Python instead:
-
-    python3 -c "import sqlite3; conn = sqlite3.connect('grammar_quiz.sqlite3'); conn.executescript(open('schema.sql').read()); conn.close()"
-
-Then, install the dependencies with uv:
+Then, install the dependencies with uv from the repository root:
 
     uv sync
 
-Run with
+From this directory, create or migrate the SQLite database:
 
     export SQLITE_DB_PATH=grammar_quiz.sqlite3
+    PYTHONPATH=../.. uv run python -m backend.migrations
+
+Run with
+
     export PYTHONPATH=.
     uv run python populate_db/populate.py universal_cards.jsonl
 

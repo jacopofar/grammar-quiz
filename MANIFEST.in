@@ -1,1 +1,2 @@
 include backend/sql/*.sql
+include backend/migrations/*.sql

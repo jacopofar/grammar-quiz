@@ -4,6 +4,6 @@ apt-get update && apt-get install -y libicu-dev pkg-config sqlite3
 uv sync --group scripts
 uv run --no-sync python generate_cards/generate.py base_forms.jsonl
 # define the schema
-sqlite3 "$SQLITE_DB_PATH" < populate_db/schema.sql
+PYTHONPATH=.. uv run --no-sync python -m backend.migrations
 # now populate the DB
 PYTHONPATH=populate_db/ uv run --no-sync python populate_db/populate_db/populate.py universal_cards.jsonl
