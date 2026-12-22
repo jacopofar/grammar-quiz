@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Card } from './Quiz'
+import { textDirection } from './textDirection'
 
 interface Props {
   card: Card
@@ -20,9 +21,9 @@ function CardIssueReport(props: Props) {
     <>
       <p>Ops! What's the problem with this question?</p>
       <p>From {props.card.fromLanguage}:</p>
-      <p>{props.card.fromTxt}</p>
+      <p dir={textDirection(props.card.fromLanguageCode)}>{props.card.fromTxt}</p>
       <p>To {props.card.toLanguage}:</p>
-      <p>{props.card.toTxt}</p>
+      <p dir={textDirection(props.card.toLanguageCode)}>{props.card.toTxt}</p>
       <form
         className="ui form"
         onSubmit={(e) => {
@@ -43,6 +44,7 @@ function CardIssueReport(props: Props) {
         </div>
         <div className="field">
           <textarea
+            dir="auto"
             placeholder="what's up?"
             onChange={(e) => setIssueDescription(e.target.value)}
           />

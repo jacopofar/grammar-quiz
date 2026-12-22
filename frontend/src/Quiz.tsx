@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import update from 'immutability-helper';
 
 import ClozeCard, { answerFromCloze, isAnswerOK } from './ClozeCard'
+import { textDirection } from './textDirection'
 
 export type Card = {
   fromLanguage: string
@@ -23,6 +24,8 @@ type Answer = {
   fromTxt: string
   toTokens: string[]
   answers: string[]
+  fromLanguageCode: string
+  toLanguageCode: string
 }
 
 interface Props {
@@ -70,7 +73,9 @@ function Quiz(props: Props) {
     setAnswers(update(answers, {$push: [{
       fromTxt: cards[cardIdx].fromTxt,
       toTokens: cards[cardIdx].toTokens,
-      answers: given
+      answers: given,
+      fromLanguageCode: cards[cardIdx].fromLanguageCode,
+      toLanguageCode: cards[cardIdx].toLanguageCode
     }]}))
     if (!allCorrect) {
       // not correct, put a copy back in the queue but with repetition = true
@@ -192,9 +197,9 @@ function Quiz(props: Props) {
           <tbody>
             {answers.map((ans, ansIdx) =>
             <tr key={ansIdx}>
-              <td>{ans.fromTxt}</td>
-              <td>{ans.toTokens.map((t, tokenIdx) => tokenDiff(t, ans.answers, `${ansIdx}-${tokenIdx}`))}</td>
-              <td>{ans.answers.join(',')}</td>
+              <td dir={textDirection(ans.fromLanguageCode)}>{ans.fromTxt}</td>
+              <td dir={textDirection(ans.toLanguageCode)}>{ans.toTokens.map((t, tokenIdx) => tokenDiff(t, ans.answers, `${ansIdx}-${tokenIdx}`))}</td>
+              <td dir={textDirection(ans.toLanguageCode)}>{ans.answers.join(',')}</td>
             </tr>
             )}
           </tbody>
