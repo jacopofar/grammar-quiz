@@ -3,14 +3,14 @@
 local-install:
 	rm -rf frontend/node_modules
 	cd frontend && \
-		yarn install
+		npm install
 	uv sync
 
 
 .PHONY: build-static-frontend
 build-static-frontend:
 	cd frontend && \
-		yarn install && yarn build
+		npm ci && npm run build
 	rm -rf backend/static
 	mv frontend/build/ backend/static/
 
@@ -26,13 +26,13 @@ local-run-backend:
 .PHONY: local-run-frontend
 local-run-frontend:
 	cd frontend && \
-		yarn start
+		npm start
 
 
 .PHONY: test-frontend
 test-frontend:
 	cd frontend && \
-		CI=true yarn test
+		CI=true npm test
 
 
 .PHONY: test-backend

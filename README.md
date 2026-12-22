@@ -24,7 +24,7 @@ First you need to import the Tatoeba data into a local SQLite DB. Look at the `s
 
 ### Run locally
 
-To run locally you need Python 3.11 or later, uv, node.js 20.19 or later, the yarn package manager and make.
+To run locally you need Python 3.11 or later, uv, node.js 20.19 or later, npm and make.
 Python dependencies are declared in `pyproject.toml` and locked in `uv.lock`; uv manages the virtual environment automatically.
 
 Use `make local-install` to install the dependencies for the frontend and backend.

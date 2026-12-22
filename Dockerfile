@@ -3,7 +3,6 @@ FROM node:26-trixie-slim AS build-image
 RUN apt-get update \
     && apt-get install -y --no-install-recommends make ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install -g yarn@1.22.22
 
 COPY frontend /frontend
 COPY backend /backend
