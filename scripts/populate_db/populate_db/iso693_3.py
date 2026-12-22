@@ -1,4 +1,4 @@
-# extracted from https://github.com/RyckRichards/tatoeba2/blob/dev/src/Lib/LanguagesLib.php # NOQA
+# extracted from https://github.com/RyckRichards/tatoeba2/blob/dev/src/Lib/LanguagesLib.php
 ISO_693_3 = {
     'ara': 'Arabic',
     'eng': 'English',

@@ -23,6 +23,8 @@ dependencies = [
 dev = [
     # for testing
     "pytest==9.2.0",
+    # for linting and formatting
+    "ruff==0.17.8",
 ]
 scripts = [
     # used by the card generation script
@@ -31,3 +33,11 @@ scripts = [
 
 [tool.uv]
 package = false
+
+[tool.ruff]
+# Match the line-length convention previously configured for flake8.
+line-length = 120
+
+[tool.ruff.format]
+# Keep the single-quote style already used throughout the codebase.
+quote-style = "single"

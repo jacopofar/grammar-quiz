@@ -27,7 +27,8 @@ def _provider_settings() -> dict[str, dict]:
         'google': {
             'label': 'Google',
             'missing': [
-                name for name, value in (
+                name
+                for name, value in (
                     ('SSO_GOOGLE_CLIENT_ID', config.sso_google_client_id),
                     ('SSO_GOOGLE_SECRET', config.sso_google_secret),
                 )
@@ -37,7 +38,8 @@ def _provider_settings() -> dict[str, dict]:
         'discord': {
             'label': 'Discord',
             'missing': [
-                name for name, value in (
+                name
+                for name, value in (
                     ('SSO_DISCORD_CLIENT_ID', config.sso_discord_client_id),
                     ('SSO_DISCORD_SECRET', config.sso_discord_secret),
                 )
@@ -61,73 +63,64 @@ def log_sso_configuration(app: FastAPI) -> None:
 def _redirect_uri(request: Request, endpoint: str) -> str:
     redirect_uri = str(request.url_for(endpoint))
     if 'X-Forwarded-Proto' in request.headers:
-        redirect_uri = redirect_uri.replace(
-          'http:', request.headers['X-Forwarded-Proto'] + ':')
+        redirect_uri = redirect_uri.replace('http:', request.headers['X-Forwarded-Proto'] + ':')
     return redirect_uri
 
 
-async def _get_or_create_sso_account(
-        provider: str,
-        subject: str,
-        email: str | None,
-        display_name: str | None) -> int:
+async def _get_or_create_sso_account(provider: str, subject: str, email: str | None, display_name: str | None) -> int:
     """Return the account id for a provider identity, creating it if needed."""
-    async with get_conn() as conn:
-        async with transaction(conn):
-            found = await fetch_one(
-                conn,
-                """
+    async with get_conn() as conn, transaction(conn):
+        found = await fetch_one(
+            conn,
+            """
                 SELECT account_id FROM account_identity
                 WHERE provider = :provider AND subject = :subject
                 """,
-                {'provider': provider, 'subject': subject})
-            if found is None:
-                account_id = await execute(
-                    conn,
-                    'INSERT INTO account DEFAULT VALUES')
-                await execute(
-                    conn,
-                    """
+            {'provider': provider, 'subject': subject},
+        )
+        if found is None:
+            account_id = await execute(conn, 'INSERT INTO account DEFAULT VALUES')
+            await execute(
+                conn,
+                """
                     INSERT INTO account_identity(
                         account_id, provider, subject, email, display_name)
                     VALUES (
                         :account_id, :provider, :subject, :email, :display_name)
                     """,
-                    {
-                        'account_id': account_id,
-                        'provider': provider,
-                        'subject': subject,
-                        'email': email,
-                        'display_name': display_name,
-                    })
-            else:
-                account_id = found['account_id']
-                await execute(
-                    conn,
-                    """
+                {
+                    'account_id': account_id,
+                    'provider': provider,
+                    'subject': subject,
+                    'email': email,
+                    'display_name': display_name,
+                },
+            )
+        else:
+            account_id = found['account_id']
+            await execute(
+                conn,
+                """
                     UPDATE account_identity
                     SET
                         email = COALESCE(:email, email),
                         display_name = COALESCE(:display_name, display_name)
                     WHERE provider = :provider AND subject = :subject
                     """,
-                    {
-                        'provider': provider,
-                        'subject': subject,
-                        'email': email,
-                        'display_name': display_name,
-                    })
-            return account_id
+                {
+                    'provider': provider,
+                    'subject': subject,
+                    'email': email,
+                    'display_name': display_name,
+                },
+            )
+        return account_id
 
 
 async def _complete_sso_login(
-        request: Request,
-        provider: str,
-        subject: str,
-        email: str | None,
-        display_name: str) -> None:
-    account_id = await _get_or_create_sso_account(
-        provider, subject, email, display_name)
+    request: Request, provider: str, subject: str, email: str | None, display_name: str
+) -> None:
+    account_id = await _get_or_create_sso_account(provider, subject, email, display_name)
     request.session['id'] = account_id
     request.session['name'] = display_name
 
@@ -152,9 +145,7 @@ def attach_auth(app: FastAPI):
         oauth.register(
             name='google',
             server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
-            client_kwargs={
-                'scope': 'openid email profile'
-            },
+            client_kwargs={'scope': 'openid email profile'},
             client_secret=config.sso_google_secret,
             client_id=config.sso_google_client_id,
         )
@@ -174,69 +165,48 @@ def attach_auth(app: FastAPI):
 
     @app.get('/login/providers')
     async def sso_providers():
-        return {
-            provider: status['enabled']
-            for provider, status in app.state.sso_providers.items()
-        }
+        return {provider: status['enabled'] for provider, status in app.state.sso_providers.items()}
 
-    @app.get("/login/googlelogin")
+    @app.get('/login/googlelogin')
     async def login(request: Request):
         if not app.state.sso_providers['google']['enabled']:
-            raise HTTPException(
-                status_code=503, detail='Google login is not configured')
-        return await oauth.google.authorize_redirect(
-            request, _redirect_uri(request, 'googleauth'))
+            raise HTTPException(status_code=503, detail='Google login is not configured')
+        return await oauth.google.authorize_redirect(request, _redirect_uri(request, 'googleauth'))
 
     @app.get('/login/googleauth')
     async def googleauth(request: Request):
         if not app.state.sso_providers['google']['enabled']:
-            raise HTTPException(
-                status_code=503, detail='Google login is not configured')
+            raise HTTPException(status_code=503, detail='Google login is not configured')
         token = await oauth.google.authorize_access_token(request)
         user = token.get('userinfo')
         if user is None:
             user = await oauth.google.userinfo(token=token)
         if user is None or not user.get('sub'):
-            raise HTTPException(
-                status_code=401, detail="Could not retrieve Google user info")
+            raise HTTPException(status_code=401, detail='Could not retrieve Google user info')
         email = user.get('email')
-        display_name = (
-            user.get('given_name') or user.get('name') or email or 'Google user')
-        await _complete_sso_login(
-            request, 'google', str(user['sub']), email, display_name)
+        display_name = user.get('given_name') or user.get('name') or email or 'Google user'
+        await _complete_sso_login(request, 'google', str(user['sub']), email, display_name)
         return RedirectResponse(url='/')
 
     @app.get('/login/discordlogin')
     async def discord_login(request: Request):
         if not app.state.sso_providers['discord']['enabled']:
-            raise HTTPException(
-                status_code=503, detail='Discord login is not configured')
-        return await oauth.discord.authorize_redirect(
-            request, _redirect_uri(request, 'discordauth'))
+            raise HTTPException(status_code=503, detail='Discord login is not configured')
+        return await oauth.discord.authorize_redirect(request, _redirect_uri(request, 'discordauth'))
 
     @app.get('/login/discordauth')
     async def discordauth(request: Request):
         if not app.state.sso_providers['discord']['enabled']:
-            raise HTTPException(
-                status_code=503, detail='Discord login is not configured')
+            raise HTTPException(status_code=503, detail='Discord login is not configured')
         token = await oauth.discord.authorize_access_token(request)
         response = await oauth.discord.get('users/@me', token=token)
         response.raise_for_status()
         profile = response.json()
         subject = profile.get('id')
         if not subject:
-            raise HTTPException(
-                status_code=401, detail="Could not retrieve Discord user info")
-        display_name = (
-            profile.get('global_name')
-            or profile.get('username')
-            or 'Discord user')
-        await _complete_sso_login(
-            request,
-            'discord',
-            str(subject),
-            profile.get('email'),
-            display_name)
+            raise HTTPException(status_code=401, detail='Could not retrieve Discord user info')
+        display_name = profile.get('global_name') or profile.get('username') or 'Discord user'
+        await _complete_sso_login(request, 'discord', str(subject), profile.get('email'), display_name)
         return RedirectResponse(url='/')
 
     @app.post('/login/logout')
@@ -250,9 +220,9 @@ def attach_auth(app: FastAPI):
     @app.get('/login/whoami')
     async def whoami(request: Request):
         if 'name' not in request.session:
-            return dict(authenticated=False)
-        return dict(
-            authenticated=True,
-            name=request.session['name'],
-            id=request.session['id'],
-          )
+            return {'authenticated': False}
+        return {
+            'authenticated': True,
+            'name': request.session['name'],
+            'id': request.session['id'],
+        }

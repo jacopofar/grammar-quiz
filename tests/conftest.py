@@ -13,8 +13,7 @@ _db_path = Path(_tmpdir.name) / 'test.sqlite3'
 apply_migrations(_db_path)
 conn = sqlite3.connect(_db_path)
 conn.execute('PRAGMA foreign_keys=ON')
-conn.executescript(
-    (ROOT / 'tests/database_content.sql').read_text(encoding='utf-8'))
+conn.executescript((ROOT / 'tests/database_content.sql').read_text(encoding='utf-8'))
 conn.commit()
 conn.close()
 

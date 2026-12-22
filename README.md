@@ -48,6 +48,11 @@ that file (or its containing directory) is mounted into the container.
 To test use `make local-install` and then `make test-all`. Backend tests create a temporary SQLite database
 automatically.
 
+Python linting and formatting checks can be run with:
+
+    uv run ruff check .
+    uv run ruff format --check .
+
 ## Roadmap
 
 You can see the planned roadmap and the progress in the project issues, organized in weekly milestones.

@@ -1,8 +1,8 @@
 import argparse
 import os
-from pathlib import Path
 import sqlite3
 import sys
+from pathlib import Path
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / 'migrations'
 
@@ -97,9 +97,7 @@ def _discover_migrations(migrations_dir: Path) -> list[tuple[int, Path]]:
     for path in sorted(migrations_dir.glob('*.sql')):
         prefix = path.name.split('_', 1)[0]
         if not prefix.isdigit():
-            raise RuntimeError(
-                f'Invalid migration filename {path.name!r}; '
-                'expected NNNN_description.sql')
+            raise RuntimeError(f'Invalid migration filename {path.name!r}; expected NNNN_description.sql')
         migrations.append((int(prefix), path))
     migrations.sort(key=lambda item: item[0])
     if not migrations:
@@ -107,14 +105,12 @@ def _discover_migrations(migrations_dir: Path) -> list[tuple[int, Path]]:
     for expected, (version, path) in enumerate(migrations, start=1):
         if version != expected:
             raise RuntimeError(
-                'Migration versions must be contiguous starting at 1; '
-                f'expected {expected}, found {path.name}')
+                f'Migration versions must be contiguous starting at 1; expected {expected}, found {path.name}'
+            )
     return migrations
 
 
-def apply_migrations(
-        db_path: str | Path,
-        migrations_dir: str | Path = MIGRATIONS_DIR) -> int:
+def apply_migrations(db_path: str | Path, migrations_dir: str | Path = MIGRATIONS_DIR) -> int:
     """Apply pending SQL migrations and return the final schema version."""
     migrations_dir = Path(migrations_dir)
     migrations = _discover_migrations(migrations_dir)
@@ -127,22 +123,19 @@ def apply_migrations(
         for version, path in migrations:
             conn.execute('BEGIN IMMEDIATE')
             try:
-                current = int(
-                    conn.execute('PRAGMA user_version').fetchone()[0])
+                current = int(conn.execute('PRAGMA user_version').fetchone()[0])
                 if current > len(migrations):
                     raise RuntimeError(
                         f'Database schema version {current} is newer than '
-                        f'the latest supported version {len(migrations)}')
+                        f'the latest supported version {len(migrations)}'
+                    )
                 if version <= current:
                     conn.execute('ROLLBACK')
                     final_version = current
                     continue
                 if version != current + 1:
-                    raise RuntimeError(
-                        f'Database schema version {current} cannot apply '
-                        f'migration {path.name}')
-                for statement in _split_sql(
-                        path.read_text(encoding='utf-8')):
+                    raise RuntimeError(f'Database schema version {current} cannot apply migration {path.name}')
+                for statement in _split_sql(path.read_text(encoding='utf-8')):
                     conn.execute(statement)
                 conn.execute(f'PRAGMA user_version = {version}')
                 conn.execute('COMMIT')
@@ -157,8 +150,7 @@ def apply_migrations(
 
 
 def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(
-        description='Apply pending SQLite schema migrations.')
+    parser = argparse.ArgumentParser(description='Apply pending SQLite schema migrations.')
     parser.add_argument(
         'db_path',
         nargs='?',

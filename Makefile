@@ -40,6 +40,12 @@ test-backend:
 	uv run python -m pytest tests
 
 
+.PHONY: lint-backend
+lint-backend:
+	uv run ruff check .
+	uv run ruff format --check .
+
+
 .PHONY: test-all
 test-all: test-backend test-frontend
 
