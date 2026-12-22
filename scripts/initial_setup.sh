@@ -1,14 +1,8 @@
 # this script can create an initial DB and populate it
 # is supposed to run in the same container of the app
-apt-get update && apt-get install -y libicu-dev pkg-config wget sqlite3
+apt-get update && apt-get install -y libicu-dev pkg-config sqlite3
 uv sync --group scripts
-wget https://downloads.tatoeba.org/exports/sentences.tar.bz2
-tar -xvjf sentences.tar.bz2
-rm sentences.tar.bz2
-wget https://downloads.tatoeba.org/exports/links.tar.bz2
-tar -xvjf links.tar.bz2
-rm links.tar.bz2
-uv run --no-sync python generate_cards/generate.py sentences.csv links.csv
+uv run --no-sync python generate_cards/generate.py base_forms.jsonl
 # define the schema
 sqlite3 "$SQLITE_DB_PATH" < populate_db/schema.sql
 # now populate the DB

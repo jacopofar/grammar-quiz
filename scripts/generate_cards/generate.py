@@ -1,13 +1,22 @@
 import argparse
 from collections import Counter
 from csv import reader
+from datetime import datetime, timedelta
 import json
+from pathlib import Path
 from random import Random
+import shutil
 from sys import maxunicode
+import tarfile
 from typing import Dict, Tuple, Set
 from unicodedata import category
+from urllib.request import urlopen
 
 import icu
+
+
+TATOEBA_EXPORTS_URL = 'https://downloads.tatoeba.org/exports/'
+TATOEBA_DATA_MAX_AGE = timedelta(days=7)
 
 # word breakers instances
 _breakers = {}
@@ -48,6 +57,77 @@ FORBIDDEN_CLOZE_TOKENS = {'Layla', 'Maria', 'Mary', 'Marias', 'Muriel', 'Tom'}
 
 # how long (characters) can a sentence be to be accepted
 MAX_SENTENCE_LENGTH = 250
+
+
+def _download_url(url: str, destination: Path):
+    print(f'Downloading {url}...')
+    with urlopen(url) as response, destination.open('wb') as out:
+        content_length = response.headers.get('Content-Length')
+        total = int(content_length) if content_length else None
+        downloaded = 0
+        next_report = 10 * 1024 * 1024
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            out.write(chunk)
+            downloaded += len(chunk)
+            if downloaded >= next_report:
+                if total:
+                    print(f'  Downloaded {downloaded / 1e6:.1f}/{total / 1e6:.1f} MB')
+                else:
+                    print(f'  Downloaded {downloaded / 1e6:.1f} MB')
+                next_report += 10 * 1024 * 1024
+    print(f'Downloaded {destination}')
+
+
+def _extract_tatoeba_csv(archive: Path, name: str, destination: Path):
+    expected = f'{name}.csv'
+    with tarfile.open(archive, 'r:bz2') as tar:
+        members = [
+            m for m in tar.getmembers()
+            if m.isfile() and Path(m.name).name == expected
+        ]
+        if not members:
+            raise RuntimeError(f'{expected} not found in {archive}')
+        source = tar.extractfile(members[0])
+        if source is None:
+            raise RuntimeError(f'Could not extract {expected} from {archive}')
+        tmp_destination = destination.with_name(destination.name + '.part')
+        try:
+            with tmp_destination.open('wb') as out:
+                shutil.copyfileobj(source, out)
+            tmp_destination.replace(destination)
+        except BaseException:
+            tmp_destination.unlink(missing_ok=True)
+            raise
+
+
+def ensure_tatoeba_csv(
+        name: str,
+        destination: str | Path,
+        max_age: timedelta = TATOEBA_DATA_MAX_AGE) -> Path:
+    """Download a Tatoeba export CSV if missing or older than max_age."""
+    destination = Path(destination)
+    if destination.exists():
+        age = datetime.now() - datetime.fromtimestamp(
+            destination.stat().st_mtime)
+        if age <= max_age:
+            print(f'{destination} is up to date, skipping download')
+            return destination
+        print(f'{destination} is older than {max_age}, downloading...')
+    else:
+        print(f'{destination} not found, downloading...')
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    archive_path = destination.with_name(destination.name + '.tar.bz2.part')
+    url = f'{TATOEBA_EXPORTS_URL}{name}.tar.bz2'
+    try:
+        _download_url(url, archive_path)
+        _extract_tatoeba_csv(archive_path, name, destination)
+    finally:
+        archive_path.unlink(missing_ok=True)
+    return destination
 
 
 def normalized(text: str):
@@ -151,6 +231,8 @@ def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
 
     This will produce them for all the language pairs!
     """
+    sentence_file = str(ensure_tatoeba_csv('sentences', sentence_file))
+    link_file = str(ensure_tatoeba_csv('links', link_file))
     print(f'Processing files {sentence_file}, {link_file}, {base_forms_file}...')
 
     links = reader(open(link_file), delimiter='\t')
@@ -308,10 +390,24 @@ def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('sentences', help='the sentence CSV file', type=str)
-    parser.add_argument('links', help='the links CSV file', type=str)
-    parser.add_argument('base_forms', help='the base forms JSONL file', type=str)
-
+    parser = argparse.ArgumentParser(
+        description='Generate grammar quiz cards from Tatoeba exports.')
+    parser.add_argument(
+        'files',
+        nargs='*',
+        help='base forms JSONL file, or sentences CSV, links CSV and base forms JSONL',
+    )
     args = parser.parse_args()
-    main_multi(args.sentences, args.links, args.base_forms)
+    if len(args.files) == 0:
+        sentences, links, base_forms = (
+            'sentences.csv', 'links.csv', 'base_forms.jsonl')
+    elif len(args.files) == 1:
+        sentences, links, base_forms = (
+            'sentences.csv', 'links.csv', args.files[0])
+    elif len(args.files) == 3:
+        sentences, links, base_forms = args.files
+    else:
+        parser.error(
+            'Provide the base forms JSONL file, '
+            'or sentences CSV, links CSV and base forms JSONL')
+    main_multi(sentences, links, base_forms)

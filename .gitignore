@@ -5,9 +5,12 @@ __pycache__/
 # dotenv file
 .env
 
-# sentence files
-scripts/links.csv
-scripts/sentences.csv
+# tatoeba downloads
+sentences.csv
+links.csv
+*.tar.bz2
+*.tar.bz2.part
+*.csv.part
 # data processed to populate the DB
 scripts/*.jsonl
 scripts/*.tsv

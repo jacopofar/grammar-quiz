@@ -9,8 +9,8 @@ can be later imported in a database or further processed.
 
 ## How to run
 
-You need Python 3.11 or later and uv. Download the sentence and links file mentioned above and decompress them to get
-two CSV files, `sentences.csv` and `links.csv`.
+You need Python 3.11 or later and uv. The script downloads `sentences.csv` and `links.csv` automatically when they
+are missing or older than 7 days.
 
 ## ICU component
 To perform word segmentation the [ICU library](https://site.icu-project.org/) is used.
@@ -40,8 +40,9 @@ Install the script dependencies with uv:
 
     uv sync --group scripts
 
-Then, run `uv run --group scripts python generate.py path/to/sentences.csv path/to/links.csv` to produce the JSONL and
-TSV files.
+Then, run `uv run --group scripts python generate.py base_forms.jsonl` to produce the JSONL and TSV files.
+If needed, custom paths can still be passed as `sentences.csv links.csv base_forms.jsonl`; they are refreshed when
+missing or older than 7 days.
 
 The script performs a basic tokenization for Chinese (Mandarin) and Japanese, and doesn't handle morphology or
 lemmatization yet.

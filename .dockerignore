@@ -12,3 +12,4 @@ backend/.venv
 backend/static
 .git
 *.sqlite3*
+*.tar.bz2*
