@@ -5,6 +5,12 @@ local-install:
 	cd frontend && \
 		npm install
 	uv sync
+	uv run pre-commit install
+
+
+.PHONY: install-hooks
+install-hooks:
+	uv run pre-commit install
 
 
 .PHONY: build-static-frontend
