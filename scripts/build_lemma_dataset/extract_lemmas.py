@@ -213,6 +213,26 @@ def _reference_words(value: Any) -> Iterator[str]:
             yield word
 
 
+FormMap = dict[str, dict[str, str | set[str]]]
+
+
+def _add_unique(mapping: dict[str, str | set[str]], key: str, value: str) -> None:
+    existing = mapping.get(key)
+    if existing is None:
+        mapping[key] = value
+    elif isinstance(existing, str):
+        if existing != value:
+            mapping[key] = {existing, value}
+    else:
+        existing.add(value)
+
+
+def _sorted_values(value: str | set[str]) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    return sorted(value)
+
+
 def _base_words(entry: dict[str, Any]) -> set[str]:
     bases: set[str] = set()
     for field in BASE_FORM_FIELDS:
@@ -246,8 +266,8 @@ def extract_lemmas(
     inflections_path = output_dir / inflections_name
     unused_path = output_dir / unused_name if unused_name else None
 
-    base_forms: dict[str, dict[str, set[str]]] = {}
-    inflections: dict[str, dict[str, set[str]]] = {}
+    base_forms: FormMap = {}
+    inflections: FormMap = {}
     unused: IO[str] | None = unused_path.open('w', encoding='utf-8') if unused_path else None
     try:
         with open_wiktextract(wiktextract) as wikt:
@@ -269,8 +289,8 @@ def extract_lemmas(
                     lang_base_forms = base_forms.setdefault(lang, {})
                     lang_inflections = inflections.setdefault(lang, {})
                     for base in bases:
-                        lang_base_forms.setdefault(word, set()).add(base)
-                        lang_inflections.setdefault(base, set()).add(word)
+                        _add_unique(lang_base_forms, word, base)
+                        _add_unique(lang_inflections, base, word)
                 elif unused is not None:
                     unused.write(line if line.endswith('\n') else line + '\n')
     finally:
@@ -286,7 +306,7 @@ def extract_lemmas(
                         {
                             'lang': lang,
                             'word': word,
-                            'base_forms': sorted(bases),
+                            'base_forms': _sorted_values(bases),
                         },
                         ensure_ascii=False,
                     )
@@ -302,7 +322,7 @@ def extract_lemmas(
                         {
                             'lang': lang,
                             'word': base,
-                            'inflections': sorted(forms),
+                            'inflections': _sorted_values(forms),
                         },
                         ensure_ascii=False,
                     )

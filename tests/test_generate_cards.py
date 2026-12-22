@@ -100,3 +100,52 @@ def test_tokenize_segments_chinese_and_japanese_words():
     assert '日本語' in japanese_tokens
     assert '。' in japanese_tokens
     assert len(japanese_tokens) < len(japanese)
+
+
+def test_sentence_store_handles_sparse_ids_and_filters(tmp_path):
+    generate = _load_generate()
+    long_sentence = 'This is a sufficiently long English sentence.'
+    short_sentence = 'Too short'
+    sentence_file = tmp_path / 'sentences.csv'
+    sentence_file.write_text(
+        '\n'.join(
+            [
+                f'5\teng\t{long_sentence}',
+                f'10\teng\t{short_sentence}',
+                f'20\t\\N\t{long_sentence}',
+                '30\tdeu\tEiner dieser Sätze ist lang genug für den Test.',
+            ]
+        )
+        + '\n',
+        encoding='utf-8',
+    )
+
+    store, sentences_by_language = generate.build_sentence_store(sentence_file, tmp_path / 'sentences.bin')
+    try:
+        assert store.get(5) == ('eng', long_sentence)
+        assert store.get(30) == ('deu', 'Einer dieser Sätze ist lang genug für den Test.')
+        assert store.get(10) is None
+        assert store.get(20) is None
+        assert store.get(999) is None
+        assert list(sentences_by_language['eng']) == [5]
+        assert list(sentences_by_language['deu']) == [30]
+    finally:
+        store.close()
+
+
+def test_partition_links_preserves_every_link(tmp_path, monkeypatch):
+    generate = _load_generate()
+    monkeypatch.setattr(generate, 'LINK_PARTITIONS', 4)
+    links = [(i, i + 1000) for i in range(1, 101)]
+    link_file = tmp_path / 'links.csv'
+    link_file.write_text('\n'.join(f'{a}\t{b}' for a, b in links) + '\n', encoding='utf-8')
+
+    bucket_paths = generate.partition_links(str(link_file), tmp_path)
+
+    assert len(bucket_paths) == 4
+    partitioned = []
+    for path in bucket_paths:
+        for line in path.read_text(encoding='utf-8').splitlines():
+            a, b = line.split('\t')
+            partitioned.append((int(a), int(b)))
+    assert sorted(partitioned) == sorted(links)
