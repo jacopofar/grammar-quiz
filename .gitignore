@@ -21,4 +21,5 @@ universal_cards.tsv
 universal_cards.jsonl
 base_forms.jsonl
 inflections.jsonl
+.grammar-quiz-import-*/
 *.sqlite3*

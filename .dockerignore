@@ -6,6 +6,7 @@ scripts/*.tsv
 scripts/*.jsonl.gz
 scripts/*.part
 raw-wiktextract-data.*
+.grammar-quiz-import-*/
 sentences.*
 links.*
 frontend/node_modules
