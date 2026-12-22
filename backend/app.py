@@ -1,6 +1,8 @@
 import asyncio
+import io
 import json
 import logging
+import zipfile
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,7 +12,7 @@ from fastapi import FastAPI, status
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.requests import Request
-from starlette.responses import JSONResponse, RedirectResponse, StreamingResponse
+from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from backend.auth import attach_auth, log_sso_configuration
 from backend.dbutil import (
@@ -26,6 +28,32 @@ from backend.passwords import hash_password, verify_password
 
 logger = logging.getLogger()
 logger.setLevel(logging.DEBUG)
+
+EXPORT_README = """# Grammar Quiz review export
+
+This archive contains `revision_logs.jsonl`, with one JSON object per review
+you submitted in Grammar Quiz.
+
+Each record includes:
+
+- `from_id` / `to_id`: Tatoeba sentence IDs for the source and target sentences
+- `review_time`: timestamp of the review
+- `answers`: answers you gave
+- `expected_answers`: expected answers
+- `correct`: whether the review was correct
+- `from_txt`: source sentence text
+- `to_tokens`: target sentence tokens
+
+## Sentence data attribution and license
+
+Sentence text and translations come from Tatoeba (https://tatoeba.org/) and
+are contributed by its volunteers. Tatoeba's textual sentence data is made
+available primarily under the Creative Commons Attribution 2.0 France license
+(CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/). See Tatoeba's
+Terms of Use (https://tatoeba.org/en/terms_of_use#section-6) for license details
+and attribution requirements. Please credit Tatoeba and its contributors when
+reusing sentence data.
+"""
 
 
 @asynccontextmanager
@@ -466,13 +494,9 @@ async def my_revision_stats(request: Request):
         )
 
 
-@app.get('/download/revision_logs.json')
+@app.get('/download/revision_logs.zip')
 async def revision_logs(request: Request):
-    """Retrieve the revision log as a JSONL stream.
-
-    It contains the revision timestamp and content, and the associated
-    Tatoeba sentence ids.
-    """
+    """Retrieve the revision log as a ZIP archive with a license README."""
     current_user = request.session.get('id', 1)
     if current_user == 1:
         return JSONResponse(
@@ -480,19 +504,25 @@ async def revision_logs(request: Request):
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    async def stream_revlogs(current_user):
+    archive_buffer = io.BytesIO()
+    with zipfile.ZipFile(archive_buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
         async with get_conn() as conn:
             cursor = await conn.execute(get_sql('get_all_user_reviews'), {'account_id': current_user})
             try:
-                nl = b'\n'
-                async for record in cursor:
-                    row = dict(record)
-                    decode_json_field(row, 'answers')
-                    decode_json_field(row, 'expected_answers')
-                    decode_json_field(row, 'to_tokens')
-                    row['correct'] = bool(row['correct'])
-                    yield orjson.dumps(row) + nl
+                with archive.open('revision_logs.jsonl', 'w') as log_file:
+                    async for record in cursor:
+                        row = dict(record)
+                        decode_json_field(row, 'answers')
+                        decode_json_field(row, 'expected_answers')
+                        decode_json_field(row, 'to_tokens')
+                        row['correct'] = bool(row['correct'])
+                        log_file.write(orjson.dumps(row) + b'\n')
             finally:
                 await cursor.close()
+        archive.writestr('README.md', EXPORT_README)
 
-    return StreamingResponse(stream_revlogs(current_user), media_type='text/plain; charset=utf8')
+    return Response(
+        content=archive_buffer.getvalue(),
+        media_type='application/zip',
+        headers={'Content-Disposition': 'attachment; filename="grammar-quiz-review-logs.zip"'},
+    )

@@ -91,3 +91,10 @@ span.expected-answer {
   background-color: #4752c4;
   color: #fff;
 }
+
+.attribution {
+  margin-top: 1em;
+  padding-bottom: 2em;
+  color: rgba(0, 0, 0, 0.65);
+  font-size: 0.9em;
+}
