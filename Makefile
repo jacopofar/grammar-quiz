@@ -50,6 +50,7 @@ test-backend:
 lint-backend:
 	uv run ruff check .
 	uv run ruff format --check .
+	uv run ty check .
 
 
 .PHONY: test-all

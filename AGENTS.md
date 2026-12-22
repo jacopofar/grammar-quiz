@@ -16,6 +16,7 @@ Online cloze deletion tool for grammar practice using sentences from Tatoeba.
 - Run tests: `make test-all`
 - Backend tests only: `uv run python -m pytest tests`
 - Python lint/format checks: `uv run ruff check . && uv run ruff format --check .`
+- Python type check: `uv run ty check .`
 - Install Git commit hook: `make install-hooks`
 - Frontend tests only: `cd frontend && npm test`
 - Frontend typecheck/build: `cd frontend && npx tsc --noEmit && npm run build`
@@ -27,7 +28,7 @@ Online cloze deletion tool for grammar practice using sentences from Tatoeba.
 - `scripts/generate_cards/generate.py` downloads Tatoeba CSVs automatically when missing or older than 7 days.
 - Backend tests create a temporary SQLite database automatically.
 - Add new SQLite schema changes as numbered migration files in `backend/migrations/`.
-- Pre-commit hook runs Ruff lint and format checks on staged Python files.
+- Pre-commit hook runs Ruff lint/format checks and ty type checking on staged Python files.
 
 ## Agent skills
 

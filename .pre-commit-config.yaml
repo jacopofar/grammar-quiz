@@ -11,3 +11,8 @@ repos:
         entry: uv run ruff format --check
         language: system
         types: [python]
+      - id: ty-check
+        name: ty type check
+        entry: uv run ty check
+        language: system
+        types: [python]

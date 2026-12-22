@@ -3,11 +3,12 @@ import json
 import sys
 import types
 from pathlib import Path
+from typing import Any
 
 GENERATE_PATH = Path(__file__).resolve().parent.parent / 'scripts' / 'generate_cards' / 'generate.py'
 
 
-def _load_generate():
+def _load_generate() -> types.ModuleType:
     """Import generate.py, falling back to a per-character icu stub.
 
     generate.py needs PyICU only for word breaking. If it is missing, a stub
@@ -18,18 +19,20 @@ def _load_generate():
     except ImportError:
 
         class _BreakIterator:
-            def setText(self, text):
+            def setText(self, text: str) -> None:
                 self._len = len(text)
 
             def __iter__(self):
                 return iter(range(1, self._len + 1))
 
-        stub = types.ModuleType('icu')
+        stub: Any = types.ModuleType('icu')
         stub.BreakIterator = types.SimpleNamespace(createWordInstance=lambda locale: _BreakIterator())
         stub.Locale = lambda name: name
         sys.modules['icu'] = stub
     spec = importlib.util.spec_from_file_location('generate_cards_under_test', GENERATE_PATH)
+    assert spec is not None
     module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
 
