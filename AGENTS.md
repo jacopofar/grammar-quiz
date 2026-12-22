@@ -6,7 +6,7 @@ Online cloze deletion tool for grammar practice using sentences from Tatoeba.
 
 - Backend: Python 3.11+, FastAPI, aiosqlite, Authlib, managed with `uv`
 - Frontend: React 19, TypeScript, Vite, npm, Semantic UI CSS classes
-- Database: SQLite with WAL mode; schema in `scripts/populate_db/schema.sql`
+- Database: SQLite with WAL mode; migrations in `backend/migrations/`
 
 ## Common commands
 
@@ -24,7 +24,7 @@ Online cloze deletion tool for grammar practice using sentences from Tatoeba.
 - Google and Discord SSO share the generic `account_identity` table.
 - `scripts/generate_cards/generate.py` downloads Tatoeba CSVs automatically when missing or older than 7 days.
 - Backend tests create a temporary SQLite database automatically.
-- There is no database migration runner yet; schema changes need care for existing databases.
+- Add new SQLite schema changes as numbered migration files in `backend/migrations/`.
 
 ## Agent skills
 

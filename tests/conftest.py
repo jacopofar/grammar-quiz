@@ -3,15 +3,16 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+from backend.migrations import apply_migrations
+
 ROOT = Path(__file__).resolve().parent.parent
 
 _tmpdir = tempfile.TemporaryDirectory()
 _db_path = Path(_tmpdir.name) / 'test.sqlite3'
 
+apply_migrations(_db_path)
 conn = sqlite3.connect(_db_path)
 conn.execute('PRAGMA foreign_keys=ON')
-conn.executescript(
-    (ROOT / 'scripts/populate_db/schema.sql').read_text(encoding='utf-8'))
 conn.executescript(
     (ROOT / 'tests/database_content.sql').read_text(encoding='utf-8'))
 conn.commit()

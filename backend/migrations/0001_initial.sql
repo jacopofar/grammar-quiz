@@ -1,5 +1,3 @@
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE language (
     id       INTEGER PRIMARY KEY,
     iso693_3 TEXT    NOT NULL UNIQUE,
