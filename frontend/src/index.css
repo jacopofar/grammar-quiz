@@ -74,3 +74,20 @@ span.expected-answer {
   border-radius: 0.28571429rem;
   background: #fff;
 }
+
+.sso-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+
+.ui.discord.button {
+  background-color: #5865f2;
+  color: #fff;
+}
+
+.ui.discord.button:hover,
+.ui.discord.button:focus {
+  background-color: #4752c4;
+  color: #fff;
+}

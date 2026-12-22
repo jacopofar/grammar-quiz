@@ -8,8 +8,10 @@ class Config(BaseSettings):
     model_config = SettingsConfigDict(case_sensitive=False)
 
     sqlite_db_path: Path = Path('grammar_quiz.sqlite3')
-    sso_google_client_id: str
-    sso_google_secret: str
+    sso_google_client_id: str | None = None
+    sso_google_secret: str | None = None
+    sso_discord_client_id: str | None = None
+    sso_discord_secret: str | None = None
     secret_session_key: str
 
     def __init__(self, **data):

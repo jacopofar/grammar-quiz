@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import PrivacyNotice from './PrivacyNotice'
+import SsoButtons from './SsoButtons'
 
 function Register() {
   const [acceptedPrivacy, setAcceptedPrivacy] = useState<boolean>(false)
@@ -111,14 +112,7 @@ function Register() {
             {' '}I understand and accept the privacy notice
           </label>
         </div>
-        <button
-          className="ui red button"
-          type='button'
-          disabled={!acceptedPrivacy}
-          onClick={() => {window.location.href='/login/googlelogin'}}
-        >
-          Use your Google account
-        </button>
+        <SsoButtons disabled={!acceptedPrivacy} />
       </form>
       </div>
     </div>

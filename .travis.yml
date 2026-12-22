@@ -11,6 +11,8 @@ env:
   global:
   - SSO_GOOGLE_CLIENT_ID="fake"
   - SSO_GOOGLE_SECRET="fake"
+  - SSO_DISCORD_CLIENT_ID="fake"
+  - SSO_DISCORD_SECRET="fake"
   - SECRET_SESSION_KEY="fake"
 
 install:

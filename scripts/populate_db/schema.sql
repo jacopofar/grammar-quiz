@@ -19,12 +19,19 @@ CREATE TABLE account_internal (
     creation      TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- users logging in with google
-CREATE TABLE account_google (
-    id       INTEGER PRIMARY KEY REFERENCES account(id) ON DELETE CASCADE,
-    mail     TEXT    NOT NULL UNIQUE,
-    creation TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+-- external / SSO identities, keyed by the provider's stable user id
+CREATE TABLE account_identity (
+    account_id   INTEGER NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    provider     TEXT    NOT NULL,
+    subject      TEXT    NOT NULL,
+    email        TEXT,
+    display_name TEXT,
+    creation     TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (provider, subject)
 );
+
+CREATE INDEX account_identity_account_id_index
+    ON account_identity(account_id);
 
 -- anonymous fake user, cannot login
 INSERT INTO account (id) VALUES (1);
