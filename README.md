@@ -19,16 +19,44 @@ Tatoeba's terms and the licenses of individual sentences (primarily CC BY 2.0 FR
 
 ## How to run
 
-First you need to import the Tatoeba data into a local SQLite DB. Look at the `scripts` folder for the various steps
- and relative instructions. There are a few steps:
- * build the lemma dataset, using a dump of en.wiktionary to extract lists of inflected words
- * generate the cards from an export of Tatoeba sentences
- * Load the cards into a database, this step is incremental and can also update an existing database
+Before anything you need to process Tatoeba data into cards to show.
+
+This import also reads a Wiktionary extraction to get the base form of words, and loads the cards
+into a local SQLite database.
+
+### Prerequisites
+
+To run the backend and data scripts you need Python 3.11 or later (managed by uv),
+[uv](https://docs.astral.sh/uv/getting-started/installation/), and the ICU development library with `pkg-config` and
+a C compiler. On Debian/Ubuntu:
+
+    sudo apt-get update && sudo apt-get install -y libicu-dev pkg-config build-essential
+
+To run the frontend you also need node.js 20.19 or later and npm.
+
+### Populate the database
+
+From a clean checkout at the repository root, run:
+
+    make initial-setup
+
+This runs `scripts/initial_setup.sh`, which:
+
+* installs the script Python dependencies with `uv sync --group scripts`
+* downloads the raw Wiktextract extract from Kaikki.org (`raw-wiktextract-data.jsonl.gz`, about 2.9 GB) into
+  `scripts/` when missing or older than 30 days, or reuses the existing one
+* extracts `scripts/base_forms.jsonl` and `scripts/inflections.jsonl`
+* downloads the Tatoeba `sentences.csv` and `links.csv` exports into `scripts/` when missing or older than 7 days,
+  or reuses the existing one
+* generates `scripts/universal_cards.jsonl` and `scripts/universal_cards.tsv`
+* applies pending SQLite migrations and populates `grammar_quiz.sqlite3` in the repository root (or the path in
+  `SQLITE_DB_PATH`)
+
+Set `WIKTEXTRACT_PATH=/path/to/raw-wiktextract-data.jsonl.gz` to process an existing Wiktextract file instead of
+downloading and caching one, or set `SQLITE_DB_PATH=/path/to/database.sqlite3` to choose the database path. More
+details for each stage are in the README files under `scripts/`.
 
 ### Run locally
-
-To run locally you need Python 3.11 or later, uv, node.js 20.19 or later, npm and make.
-Python dependencies are declared in `pyproject.toml` and locked in `uv.lock`; uv manages the virtual environment automatically.
 
 Use `make local-install` to install the dependencies for the frontend and backend.
 With `make local-run-backend` the backend will listen at port 8000 and reload on change, then

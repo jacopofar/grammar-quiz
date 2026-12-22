@@ -1,30 +1,46 @@
-This script produces a list of strings that can be unambiguously matched with a base form for a given language.
-When a word has multiple possible base forms for a language, it's ignored.
+This script builds the base-forms dataset used to add dictionary-form hints to cloze cards.
+For each Tatoeba language, it records inflected words and the base form(s) Wiktionary links them to.
+Words with multiple possible base forms are kept in the JSONL output and ignored by the card generator, which only
+uses unambiguous matches.
 
-# Usage
+# Data source and processing
 
-You need a [recent dump of en.wiktionary](https://dumps.wikimedia.org/enwiktionary/), the file is the one called
-`enwiktionary-{date}-pages-articles.xml.bz2`.
+The input is the English Wiktionary machine-readable extraction published by
+[Kaikki.org](https://kaikki.org/dictionary/rawdata.html) (generated with
+[Wiktextract](https://github.com/tatuylonen/wiktextract)):
 
-Then, download and run [Wiktextract](https://github.com/tatuylonen/wiktextract) to process this file.
+    https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz
 
-The project did not release a stable version, so the command may change, now it's something like
+The file is about 2.9 GB compressed and is updated roughly weekly. The script downloads it into the output directory
+as `raw-wiktextract-data.jsonl.gz` when missing or older than 30 days. A fresh cached file is reused without
+downloading it again. You can also process an existing extract directly by passing its path (plain or
+gzip-compressed JSONL):
 
-    /wiktwords enwiktionary-20200620-pages-articles.xml.bz2 --out extracted_words.jsonl --all-languages --statistics --verbose
+    cd scripts
+    uv run --group scripts python build_lemma_dataset/extract_lemmas.py /path/to/raw-wiktextract-data.jsonl.gz
 
-be warned that it took 8 hours on my computer. May be faster in the future thanks to parallelism.
+Or let it download and cache the current extract:
 
-This will produce a file of at least 7 million rows.
+    cd scripts
+    uv run --group scripts python build_lemma_dataset/extract_lemmas.py
 
-Then, run:
-
-    python3 build_lemma_dataset/extract_lemmas.py extracted_words.jsonl
-
-This will produce three JSONL files in the working directory:
+Both forms write the following files in the current directory by default (`--output-dir` changes the target
+directory):
 
 * __base_forms.jsonl__, mapping words with the possible base forms for a language
 * __inflections.jsonl__, mapping base forms with their inflections for a language
-* __unused.jsonl__, the entries in the words file from which no forms where extracted, useful for troubleshooting
 
-The data in the first two files match, so if a base form is listed in one it will be present as an inflected form in the other
+The extractor reads the modern Wiktextract `form_of` field and still accepts the older `inflection_of` and
+`complex_inflection_of` fields. Alternative-form links (`alt_of`) are ignored because they often connect unrelated
+words to phrases and produce misleading cloze hints. Only languages mapped to Tatoeba ISO 639-3 codes are included,
+and the output lists are sorted so repeated runs on the same extract produce the same files.
 
+Pass `--write-unused` to also write __unused.jsonl__ with mapped-language entries that had no base forms. This is
+useful for troubleshooting, but the file is large. Use `--max-age-days` to change the 30-day cache lifetime, or
+delete the cached file to force a fresh download.
+
+The complete setup flow, including Tatoeba downloads and database population, is run by `make initial-setup` from
+the repository root; see the root README for details.
+
+Note that Wiktextract could change the format in the future, this works at 2026-12-22 and didn't change much
+in the last year.

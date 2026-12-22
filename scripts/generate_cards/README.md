@@ -9,8 +9,9 @@ can be later imported in a database or further processed.
 
 ## How to run
 
-You need Python 3.11 or later and uv. The script downloads `sentences.csv` and `links.csv` automatically when they
-are missing or older than 7 days.
+You need Python 3.11 or later and uv. The script also needs `base_forms.jsonl`, produced by the
+`build_lemma_dataset` step (or by `make initial-setup`). The script downloads `sentences.csv` and `links.csv`
+automatically when they are missing or older than 7 days, and reuses fresh copies otherwise.
 
 ## ICU component
 To perform word segmentation the [ICU library](https://site.icu-project.org/) is used.
@@ -41,8 +42,8 @@ Install the script dependencies with uv:
     uv sync --group scripts
 
 Then, run `uv run --group scripts python generate.py base_forms.jsonl` to produce the JSONL and TSV files.
-If needed, custom paths can still be passed as `sentences.csv links.csv base_forms.jsonl`; they are refreshed when
-missing or older than 7 days.
+Custom paths can still be passed as `sentences.csv links.csv base_forms.jsonl`; the Tatoeba CSVs are downloaded to
+those paths when missing or older than 7 days.
 
-The script performs a basic tokenization for Chinese (Mandarin) and Japanese, and doesn't handle morphology or
-lemmatization yet.
+The script performs a basic tokenization for Chinese (Mandarin) and Japanese. It does not do full morphological
+analysis; it attaches base-form hints from the Wiktionary dataset when a token has an unambiguous match.
