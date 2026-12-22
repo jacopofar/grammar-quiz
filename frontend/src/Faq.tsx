@@ -6,6 +6,12 @@ function Faq() {
       <p>This is a tool that allows you to exercise your grammar using sentences from <a href="https://tatoeba.org/">Tatoeba</a>.</p>
       <p>Using <a href="https://en.wikipedia.org/wiki/Spaced_repetition">Spaced Repetition</a> you can better memorize
       the grammar rules of a language, taking note on the cards regarding the reason for some word choice.</p>
+      <h3 className="ui header">Where do the sentences come from and how can I reuse them?</h3>
+      <p>Sentences come from <a href="https://tatoeba.org/">Tatoeba</a> and are contributed by its volunteers.
+      Tatoeba&apos;s textual sentence data is made available primarily under the
+      <a href="https://creativecommons.org/licenses/by/2.0/fr/">Creative Commons Attribution 2.0 France license (CC BY 2.0 FR)</a>.
+      See <a href="https://tatoeba.org/en/terms_of_use#section-6">Tatoeba&apos;s Terms of Use</a> for license details and
+      attribution requirements. If you reuse the sentences, please credit Tatoeba and its contributors.</p>
       <h3 className="ui header">How much does it cost?</h3>
       <p>It's free and open source, <a href="https://github.com/jacopofar/grammar-quiz">the code of the website</a> is publicly
       available under the MIT license.</p>

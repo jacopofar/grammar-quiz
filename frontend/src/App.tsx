@@ -2,6 +2,7 @@ import axios from 'axios'
 import { useEffect, useState } from 'react'
 import { Link, HashRouter as Router, Route, Routes } from 'react-router-dom'
 
+import Attribution from './Attribution'
 import Faq from './Faq'
 import Login from './Login'
 import MyProfile from './MyProfile'
@@ -81,6 +82,7 @@ function App() {
       </div>
       <div className="computer only two wide computer column"></div>
       </div>
+      <Attribution />
     </Router>
   )
 }

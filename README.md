@@ -13,6 +13,9 @@ deletions, that can be used both to study and to evaluate the usage of a languag
 This project will be completely FOSS and the produced data will be published when possible and non-personal
 (e.g. user account data).
 
+The application code is released under the [MIT License](LICENSE). Sentence data comes from Tatoeba and is subject to
+Tatoeba's terms and the licenses of individual sentences (primarily CC BY 2.0 FR).
+
 
 ## How to run
 

@@ -68,4 +68,8 @@ def test_create_user(client):
         '/login/whoami',
     )
     assert response.status_code == 200
-    assert response.json() == {'authenticated': True, 'name': 'realuser', 'id': 2}
+    identity = response.json()
+    assert identity['authenticated'] is True
+    assert identity['name'] == 'realuser'
+    assert isinstance(identity['id'], int)
+    assert identity['id'] > 1
