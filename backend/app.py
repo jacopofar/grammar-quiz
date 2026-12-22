@@ -437,6 +437,101 @@ async def login(cred: UserLoginRequest, request: Request):
     return 'OK'
 
 
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@app.post('/account/password')
+async def change_password(cred: PasswordChangeRequest, request: Request):
+    """Change the password of a password-based account."""
+    current_user = request.session.get('id', 1)
+    if current_user == 1:
+        return JSONResponse(
+            {'error': 'Not logged in, cannot change password'},
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    async with get_conn() as conn:
+        found = await fetch_one(
+            conn,
+            """
+            SELECT id, password_hash, password_salt FROM
+                account_internal
+                WHERE id = :id
+            """,
+            {'id': current_user},
+        )
+    if found is None:
+        return JSONResponse(
+            {'error': 'This account does not have a password'},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    valid, _ = await asyncio.to_thread(
+        verify_password,
+        cred.current_password,
+        found['password_hash'],
+        found['password_salt'],
+    )
+    if not valid:
+        return JSONResponse(
+            {'error': 'Invalid current password'},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    new_hash = await asyncio.to_thread(hash_password, cred.new_password)
+    async with get_conn() as conn, transaction(conn):
+        await execute(
+            conn,
+            """
+            UPDATE account_internal
+            SET password_hash = :password_hash, password_salt = ''
+            WHERE id = :id
+            """,
+            {'id': current_user, 'password_hash': new_hash},
+        )
+    request.session.clear()
+    return 'OK'
+
+
+class DeleteAccountRequest(BaseModel):
+    confirm_username: str
+
+
+@app.post('/account/delete')
+async def delete_account(req: DeleteAccountRequest, request: Request):
+    """Permanently delete the current account and all of its personal data."""
+    current_user = request.session.get('id', 1)
+    if current_user == 1:
+        return JSONResponse(
+            {'error': 'Not logged in, cannot delete account'},
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    if req.confirm_username != request.session.get('name'):
+        return JSONResponse(
+            {'error': 'Username confirmation does not match'},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    async with get_conn() as conn, transaction(conn):
+        for table in (
+            'card_user_state',
+            'revlog',
+            'card_trouble',
+            'card_note',
+            'latest_language',
+        ):
+            await execute(
+                conn,
+                f'DELETE FROM {table} WHERE account_id = :account_id',
+                {'account_id': current_user},
+            )
+        await execute(
+            conn,
+            'DELETE FROM account WHERE id = :account_id',
+            {'account_id': current_user},
+        )
+    request.session.clear()
+    return 'OK'
+
+
 class NoteAboutCard(BaseModel):
     from_id: int
     to_id: int
