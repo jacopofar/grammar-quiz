@@ -1,11 +1,10 @@
 import argparse
+import json
+import logging
+import sqlite3
 from contextlib import contextmanager
 from os import environ
-import logging
-import json
-import sqlite3
 from time import time
-from typing import Dict
 
 from populate_db.iso693_3 import ISO_693_3
 
@@ -37,7 +36,7 @@ def configure_connection(conn: sqlite3.Connection):
     conn.execute('PRAGMA journal_mode=WAL')
 
 
-def store_language_codes(conn: sqlite3.Connection) -> Dict[str, int]:
+def store_language_codes(conn: sqlite3.Connection) -> dict[str, int]:
     """Update the language codes and return the code -> id dictionary.
 
     The DB is updated if the name changed or a language is new.
@@ -60,14 +59,11 @@ def store_language_codes(conn: sqlite3.Connection) -> Dict[str, int]:
         res = conn.execute('SELECT id, name, iso693_3 FROM language').fetchall()
         for lng in res:
             languages_ids[lng['iso693_3']] = (lng['id'], lng['name'])
-            if max_id < lng['id']:
-                max_id = lng['id']
+            max_id = max(max_id, lng['id'])
 
     gone_languages = set(languages_ids.keys()).difference(ISO_693_3.keys())
     if len(gone_languages) > 0:
-        raise ValueError(
-            f'Some languages are in the DB but are unknow! They are {gone_languages}'
-        )
+        raise ValueError(f'Some languages are in the DB but are unknow! They are {gone_languages}')
 
     with transaction(conn):
         for iso, name in ISO_693_3.items():
@@ -75,9 +71,7 @@ def store_language_codes(conn: sqlite3.Connection) -> Dict[str, int]:
                 pre_name = languages_ids[iso][1]
                 # different name? update it
                 if pre_name != name:
-                    logger.info(
-                        f'Language with ISO {iso} is now named {name} instead of {pre_name}'
-                        )
+                    logger.info(f'Language with ISO {iso} is now named {name} instead of {pre_name}')
                     conn.execute(
                         """UPDATE language
                             SET name = ?
@@ -96,8 +90,8 @@ def store_language_codes(conn: sqlite3.Connection) -> Dict[str, int]:
                         iso693_3,
                         name)
                         VALUES (?, ?, ?)""",
-                    (max_id, iso, name)
-                    )
+                    (max_id, iso, name),
+                )
 
     return {iso: id_ for iso, (id_, _) in languages_ids.items()}
 
@@ -109,7 +103,7 @@ def create_staging_table(conn: sqlite3.Connection):
     operation only, then lost.
     """
     with transaction(conn):
-        conn.execute("DROP TABLE IF EXISTS card_stg")
+        conn.execute('DROP TABLE IF EXISTS card_stg')
     with transaction(conn):
         conn.execute("""
         CREATE TABLE card_stg (
@@ -128,11 +122,10 @@ def create_staging_table(conn: sqlite3.Connection):
 def delete_staging_table(conn: sqlite3.Connection):
     """Delete the staging table."""
     with transaction(conn):
-        conn.execute("DROP TABLE card_stg")
+        conn.execute('DROP TABLE card_stg')
 
 
-def ingest_cards_file(
-        conn: sqlite3.Connection, jsonl_file: str, languages_ids: Dict[str, int]):
+def ingest_cards_file(conn: sqlite3.Connection, jsonl_file: str, languages_ids: dict[str, int]):
     """Insert a cards file in the staging table card_stg."""
     pending = []
     last_update = time()
@@ -147,15 +140,17 @@ def ingest_cards_file(
         for idx, line in enumerate(f):
             card = json.loads(line)
             try:
-                pending.append((
-                    languages_ids[card['from_lang']],
-                    languages_ids[card['to_lang']],
-                    card['from_id'],
-                    card['to_id'],
-                    card['from_txt'],
-                    card['original_txt'],
-                    json.dumps(card['resulting_tokens']),
-                ))
+                pending.append(
+                    (
+                        languages_ids[card['from_lang']],
+                        languages_ids[card['to_lang']],
+                        card['from_id'],
+                        card['to_id'],
+                        card['from_txt'],
+                        card['original_txt'],
+                        json.dumps(card['resulting_tokens']),
+                    )
+                )
             except KeyError as ke:
                 # missing language or weird line
                 logger.warning(f'Error processing a row: {line}: {ke}')
@@ -187,9 +182,9 @@ def merge_cards(conn: sqlite3.Connection):
         if to_delete > 500:
             # around 10 cards are deleted per day, too many may be an issue with the
             # file, so better stop rather than deleting everything
-            raise ValueError(f"Suspect number of cards to delete: {to_delete}")
+            raise ValueError(f'Suspect number of cards to delete: {to_delete}')
         if to_delete > 0:
-            logger.info(f"Found {to_delete} invalid cards, deleting them")
+            logger.info(f'Found {to_delete} invalid cards, deleting them')
             conn.execute("""
                 DELETE FROM card
                 WHERE NOT EXISTS (
@@ -249,7 +244,6 @@ def main(jsonl_file: str):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        'cards_file', help='the JSONL file to import', type=str)
+    parser.add_argument('cards_file', help='the JSONL file to import', type=str)
     args = parser.parse_args()
     main(args.cards_file)

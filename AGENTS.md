@@ -15,6 +15,7 @@ Online cloze deletion tool for grammar practice using sentences from Tatoeba.
 - Run frontend: `make local-run-frontend`
 - Run tests: `make test-all`
 - Backend tests only: `uv run python -m pytest tests`
+- Python lint/format checks: `uv run ruff check . && uv run ruff format --check .`
 - Frontend tests only: `cd frontend && npm test`
 - Frontend typecheck/build: `cd frontend && npx tsc --noEmit && npm run build`
 

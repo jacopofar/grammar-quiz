@@ -1,7 +1,6 @@
 import argparse
 import json
 
-
 # From Wiktionary name to ISO 3-letter code used by Tatoeba
 # Note that this is based on the content of Wiktionary in June, 2020
 WIKTIONARY_NAME_ISO_MAP = {
@@ -117,7 +116,7 @@ WIKTIONARY_NAME_ISO_MAP = {
     'West Frisian': 'fry',
     'Westrobothnian': '',
     'Yiddish': 'yid',
-    'Zulu': 'zul'
+    'Zulu': 'zul',
 }
 
 
@@ -139,7 +138,7 @@ def main(wiktextract: str):
             produced = 0
             for sense in obj['senses']:
                 # sometimes a string, sometimes a list
-                bases = sense.get('inflection_of',  [])
+                bases = sense.get('inflection_of', [])
                 if type(bases) != list:
                     bases = [bases]
                 if len(bases) > 0:
@@ -161,7 +160,7 @@ def main(wiktextract: str):
                 if type(complex_inflections) != list:
                     complex_inflections = [complex_inflections]
                 # this is a template, the element 2 is the used one
-                bases = [b["2"] for b in complex_inflections]
+                bases = [b['2'] for b in complex_inflections]
                 if len(bases) > 0:
                     if lang not in base_forms:
                         base_forms[lang] = {}
@@ -178,25 +177,23 @@ def main(wiktextract: str):
             if produced == 0:
                 unused.write(line)
     with open('base_forms.jsonl', 'w') as of:
-        for lang_name in base_forms:
+        for lang_name, lang_base_forms in base_forms.items():
             if lang_name not in WIKTIONARY_NAME_ISO_MAP:
                 continue
             lang = WIKTIONARY_NAME_ISO_MAP[lang_name]
-            print(f'Language {lang} ({lang_name}) has {len(base_forms[lang_name])} base forms')
-            for k, v in base_forms[lang_name].items():
-                of.write(json.dumps(dict(
-                    lang=lang, word=k, base_forms=list(v))))
+            print(f'Language {lang} ({lang_name}) has {len(lang_base_forms)} base forms')
+            for k, v in lang_base_forms.items():
+                of.write(json.dumps({'lang': lang, 'word': k, 'base_forms': list(v)}))
                 of.write('\n')
     print()
     with open('inflections.jsonl', 'w') as of:
-        for lang_name in inflections:
+        for lang_name, lang_inflections in inflections.items():
             if lang_name not in WIKTIONARY_NAME_ISO_MAP:
                 continue
             lang = WIKTIONARY_NAME_ISO_MAP[lang_name]
-            print(f'Language {lang} ({lang_name}) has {len(inflections[lang_name])} inflections')
-            for k, v in inflections[lang_name].items():
-                of.write(json.dumps(dict(
-                    lang=lang, word=k, inflections=list(v))))
+            print(f'Language {lang} ({lang_name}) has {len(lang_inflections)} inflections')
+            for k, v in lang_inflections.items():
+                of.write(json.dumps({'lang': lang, 'word': k, 'inflections': list(v)}))
                 of.write('\n')
 
 

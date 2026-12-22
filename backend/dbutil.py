@@ -1,9 +1,9 @@
 import asyncio
+import logging
+import sqlite3
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from importlib import resources
-import logging
-import sqlite3
 
 import aiosqlite
 from fastapi import FastAPI
@@ -41,8 +41,7 @@ async def lifespan(app: FastAPI):
         'App did startup, migrating sqlite database %s',
         config.sqlite_db_path,
     )
-    version = await asyncio.to_thread(
-        apply_migrations, config.sqlite_db_path)
+    version = await asyncio.to_thread(apply_migrations, config.sqlite_db_path)
     logger.debug('Database is at schema version %s', version)
     conn = await _open_connection()
     await conn.close()
@@ -101,13 +100,12 @@ async def execute(conn: aiosqlite.Connection, query: str, params=None):
         await cursor.close()
 
 
-@lru_cache()
+@lru_cache
 def get_sql(query_name: str) -> str:
     """Read the content of a stored query as a string.
 
     SQL comments are stripped.
     """
-    query = resources.files(backend.sql).joinpath(
-        f'{query_name}.sql').read_text(encoding='utf-8').split('\n')
+    query = resources.files(backend.sql).joinpath(f'{query_name}.sql').read_text(encoding='utf-8').split('\n')
     query = [line for line in query if not line.startswith('--')]
     return '\n'.join(query)
