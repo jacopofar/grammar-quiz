@@ -346,9 +346,13 @@ def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
                 to_insert_idx = r.randint(0, len(tokens) - 1)
                 # do it only if there'not a cloze on the right
                 # otherwise the user has no way to know this is a fake one
-                if (
-                    to_insert_idx == len(tokens) - 1
-                        or not tokens[to_insert_idx].startswith('{{')):
+                # an empty cloze must not be right before a cloze, nor right
+                # after another empty cloze (it would then be before the new one)
+                after_empty = (
+                    to_insert_idx > 0
+                    and tokens[to_insert_idx - 1].endswith(('::-}}', ':: }}'))
+                )
+                if not after_empty and not tokens[to_insert_idx].startswith('{{'):
                     tokens.insert(
                         to_insert_idx,
                         '{{cXXX::-}}'
