@@ -3,6 +3,7 @@ import update from 'immutability-helper';
 
 import { Card } from './Quiz'
 import CardIssueReport from './CardIssueReport'
+import { textDirection, TextDirection } from './textDirection'
 import { Icon, Modal } from './ui'
 import './ClozeCard.css'
 
@@ -64,6 +65,7 @@ interface ClozeFieldProps {
   onAnswer: (answer: string) => void
   autoFocus: boolean
   hintDirection: 'left' | 'right'
+  direction: TextDirection
 }
 
 
@@ -81,6 +83,7 @@ function ClozeField(props: ClozeFieldProps) {
         }
         <input
           type="text"
+          dir={props.direction}
           autoFocus={props.autoFocus}
           autoCapitalize="off"
           autoComplete="off"
@@ -161,21 +164,7 @@ function ClozeCard(props: CardProps) {
     }
   }
 
-  /**
-   * Returns the appropriate direction for the text with the given ISO language code.
-   * This should be used for the whole UI element.
-  */
-  const textDirection = (lang: string) => {
-    if ([
-      "ara", "arq","heb", "arz", "uig", "pes", "acm", "urd", "yid", "pnb", "oar",
-      "ary", "aii", "afb", "pus", "snd", "div", "otk", "tmr", "syc", "phn", "jpa"
-      ].includes(lang)){
-        return 'rtl'
-      }
-      else{
-        return 'ltr'
-      }
-  }
+  const targetDirection = textDirection(props.card.toLanguageCode)
 
   return (
     <div>
@@ -189,7 +178,7 @@ function ClozeCard(props: CardProps) {
             e.preventDefault()
             nextAction()
           }}
-          dir={textDirection(props.card.toLanguageCode)}
+          dir={targetDirection}
         >
           {props.card.hint ?
             <p><strong>Hint:</strong>{props.card.hint}</p>
@@ -205,7 +194,8 @@ function ClozeCard(props: CardProps) {
                   clozeContent={e}
                   showCorrect={showAnswers}
                   onAnswer={(ans) => setAnswers(update(answers, {[idx]: {$set: ans}}))}
-                  hintDirection={textDirection(props.card.toLanguageCode) === 'rtl' ? 'right' : 'left'}
+                  hintDirection={targetDirection === 'rtl' ? 'right' : 'left'}
+                  direction={targetDirection}
                 />
             }
             else {

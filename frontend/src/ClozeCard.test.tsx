@@ -36,3 +36,49 @@ test('does not render cloze answers on the initial render', () => {
   expect(html).not.toContain('Geheimnis')
   expect(html).toContain('<input')
 })
+
+test('sets RTL direction on source, target form, and cloze input', () => {
+  const rtlCard: Card = {
+    ...card,
+    toLanguage: 'Arabic',
+    toTxt: 'مرحبا بالعالم',
+    toTokens: ['مرحبا', '{{c1::بالعالم}}'],
+    toLanguageCode: 'ara',
+  }
+  const html = renderToStaticMarkup(
+    <ClozeCard
+      card={rtlCard}
+      loggedIn={false}
+      onAnswer={vi.fn()}
+      onNextCard={vi.fn()}
+      onTrouble={vi.fn()}
+      onNoteTaking={vi.fn()}
+    />
+  )
+
+  expect(html).toMatch(/<form[^>]*dir="rtl"/)
+  expect(html).toMatch(/<input[^>]*dir="rtl"/)
+})
+
+test('uses auto direction for ambiguous target languages', () => {
+  const autoCard: Card = {
+    ...card,
+    toLanguage: 'Arabic (auto)',
+    toTxt: '...',
+    toTokens: ['{{c1::...}}'],
+    toLanguageCode: 'arq',
+  }
+  const html = renderToStaticMarkup(
+    <ClozeCard
+      card={autoCard}
+      loggedIn={false}
+      onAnswer={vi.fn()}
+      onNextCard={vi.fn()}
+      onTrouble={vi.fn()}
+      onNoteTaking={vi.fn()}
+    />
+  )
+
+  expect(html).toMatch(/<form[^>]*dir="auto"/)
+  expect(html).toMatch(/<input[^>]*dir="auto"/)
+})

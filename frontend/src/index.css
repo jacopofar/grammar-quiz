@@ -98,3 +98,12 @@ span.expected-answer {
   color: rgba(0, 0, 0, 0.65);
   font-size: 0.9em;
 }
+
+.ui.input > input[dir="rtl"],
+.ui.input > input:dir(rtl) {
+  text-align: right;
+}
+
+.ui.table td[dir="rtl"] {
+  text-align: right;
+}
