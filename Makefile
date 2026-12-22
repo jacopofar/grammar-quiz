@@ -13,6 +13,10 @@ install-hooks:
 	uv run pre-commit install
 
 
+.PHONY: initial-setup
+initial-setup:
+	bash scripts/initial_setup.sh
+
 .PHONY: build-static-frontend
 build-static-frontend:
 	cd frontend && \

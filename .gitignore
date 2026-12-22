@@ -14,4 +14,11 @@ links.csv
 # data processed to populate the DB
 scripts/*.jsonl
 scripts/*.tsv
+scripts/*.jsonl.gz
+scripts/*.part
+raw-wiktextract-data.jsonl*
+universal_cards.tsv
+universal_cards.jsonl
+base_forms.jsonl
+inflections.jsonl
 *.sqlite3*
