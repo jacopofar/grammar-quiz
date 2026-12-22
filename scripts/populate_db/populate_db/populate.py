@@ -3,6 +3,7 @@ import json
 import logging
 import sqlite3
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from os import environ
 from time import time
 
@@ -14,6 +15,23 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class IngestStats:
+    total_rows: int = 0
+    staged_rows: int = 0
+    skipped_unsupported: int = 0
+    skipped_malformed: int = 0
+    unsupported_languages: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class MergeStats:
+    deleted: int = 0
+    updated: int = 0
+    inserted: int = 0
+    final_count: int = 0
 
 
 @contextmanager
@@ -125,8 +143,13 @@ def delete_staging_table(conn: sqlite3.Connection):
         conn.execute('DROP TABLE card_stg')
 
 
-def ingest_cards_file(conn: sqlite3.Connection, jsonl_file: str, languages_ids: dict[str, int]):
+def ingest_cards_file(
+    conn: sqlite3.Connection,
+    jsonl_file: str,
+    languages_ids: dict[str, int],
+) -> IngestStats:
     """Insert a cards file in the staging table card_stg."""
+    stats = IngestStats()
     pending = []
     last_update = time()
     insert_sql = """
@@ -137,13 +160,38 @@ def ingest_cards_file(conn: sqlite3.Connection, jsonl_file: str, languages_ids: 
         VALUES (?, ?, ?, ?, ?, ?, ?)
     """
     with open(jsonl_file, encoding='utf-8') as f:
-        for idx, line in enumerate(f):
-            card = json.loads(line)
+        for idx, line in enumerate(f, start=1):
+            stats.total_rows += 1
+            try:
+                card = json.loads(line)
+            except json.JSONDecodeError as exc:
+                stats.skipped_malformed += 1
+                if stats.skipped_malformed <= 5:
+                    logger.warning(f'Skipping row {idx}: invalid JSON ({exc})')
+                continue
+            if not isinstance(card, dict):
+                stats.skipped_malformed += 1
+                if stats.skipped_malformed <= 5:
+                    logger.warning(f'Skipping row {idx}: expected a JSON object')
+                continue
+            from_lang = card.get('from_lang')
+            to_lang = card.get('to_lang')
+            if not isinstance(from_lang, str) or not isinstance(to_lang, str):
+                stats.skipped_malformed += 1
+                if stats.skipped_malformed <= 5:
+                    logger.warning(f'Skipping row {idx}: missing from_lang or to_lang')
+                continue
+            missing_languages = sorted({code for code in (from_lang, to_lang) if code not in languages_ids})
+            if missing_languages:
+                stats.skipped_unsupported += 1
+                for code in missing_languages:
+                    stats.unsupported_languages[code] = stats.unsupported_languages.get(code, 0) + 1
+                continue
             try:
                 pending.append(
                     (
-                        languages_ids[card['from_lang']],
-                        languages_ids[card['to_lang']],
+                        languages_ids[from_lang],
+                        languages_ids[to_lang],
                         card['from_id'],
                         card['to_id'],
                         card['from_txt'],
@@ -152,23 +200,49 @@ def ingest_cards_file(conn: sqlite3.Connection, jsonl_file: str, languages_ids: 
                     )
                 )
             except KeyError as ke:
-                # missing language or weird line
-                logger.warning(f'Error processing a row: {line}: {ke}')
-            if len(pending) > 2000:
+                stats.skipped_malformed += 1
+                if stats.skipped_malformed <= 5:
+                    logger.warning(f'Skipping row {idx}: missing field {ke}')
+                continue
+            stats.staged_rows += 1
+            if len(pending) >= 2000:
                 with transaction(conn):
                     conn.executemany(insert_sql, pending)
                 pending = []
                 if time() > last_update + 60:
-                    logger.debug(f'Ingested {idx} so far...')
+                    skipped = stats.skipped_unsupported + stats.skipped_malformed
+                    logger.info(f'Read {stats.total_rows} rows: {stats.staged_rows} staged, {skipped} skipped so far')
                     last_update = time()
     logger.debug('Almost done, writing the remaining entries...')
     if pending:
         with transaction(conn):
             conn.executemany(insert_sql, pending)
+    if stats.unsupported_languages:
+        language_details = ', '.join(
+            f'{code} ({count} cards)'
+            for code, count in sorted(
+                stats.unsupported_languages.items(),
+                key=lambda item: (-item[1], item[0]),
+            )
+        )
+        logger.warning(
+            f'Skipped {stats.skipped_unsupported} cards whose language code is not in the '
+            f'supported language list: {language_details}. '
+            'Add missing languages to populate_db/iso693_3.py if they should be imported.'
+        )
+    if stats.skipped_malformed:
+        logger.warning(f'Skipped {stats.skipped_malformed} malformed rows')
+    logger.info(
+        f'Ingested {stats.total_rows} rows: '
+        f'{stats.staged_rows} staged, '
+        f'{stats.skipped_unsupported + stats.skipped_malformed} skipped'
+    )
+    return stats
 
 
-def merge_cards(conn: sqlite3.Connection):
+def merge_cards(conn: sqlite3.Connection) -> MergeStats:
     """Merge the staging table and the final one."""
+    stats = MergeStats()
     with transaction(conn):
         logger.debug('Detecting cards no longer valid...')
         res = conn.execute("""
@@ -183,6 +257,7 @@ def merge_cards(conn: sqlite3.Connection):
             # around 10 cards are deleted per day, too many may be an issue with the
             # file, so better stop rather than deleting everything
             raise ValueError(f'Suspect number of cards to delete: {to_delete}')
+        stats.deleted = to_delete
         if to_delete > 0:
             logger.info(f'Found {to_delete} invalid cards, deleting them')
             conn.execute("""
@@ -195,7 +270,7 @@ def merge_cards(conn: sqlite3.Connection):
         else:
             logger.info('There were no cards to delete')
         logger.info('Updating the cards which changed...')
-        conn.execute("""
+        res = conn.execute("""
             UPDATE card
             SET
                 from_txt     = s.from_txt,
@@ -207,8 +282,10 @@ def merge_cards(conn: sqlite3.Connection):
             AND card.to_id = s.to_id
             AND (card.from_txt, card.to_tokens) <> (s.from_txt, s.to_tokens)
             """)
+        stats.updated = res.rowcount
+        logger.info(f'Updated {stats.updated} cards')
         logger.info('Inserting new cards...')
-        conn.execute("""
+        res = conn.execute("""
             INSERT INTO card (
                 from_lang, to_lang, from_id, to_id,
                 from_txt, original_txt, to_tokens
@@ -222,22 +299,37 @@ def merge_cards(conn: sqlite3.Connection):
                 WHERE c.from_id = s.from_id AND c.to_id = s.to_id
             )
             """)
+        stats.inserted = res.rowcount
+        logger.info(f'Inserted {stats.inserted} new cards')
+        count_row = conn.execute('SELECT COUNT(*) AS count FROM card').fetchone()
+        stats.final_count = int(count_row['count'])
+    return stats
 
 
 def main(jsonl_file: str):
     db_path = environ.get('SQLITE_DB_PATH', 'grammar_quiz.sqlite3')
+    logger.info(f'Importing cards from {jsonl_file} into {db_path}')
     conn = sqlite3.connect(db_path, isolation_level=None)
     try:
         configure_connection(conn)
         language_ids = store_language_codes(conn)
-        logger.info(f'There are {len(language_ids)} total languages')
+        logger.info(f'There are {len(language_ids)} supported languages')
         create_staging_table(conn)
         logger.info('Staging table ready, ingesting the cards...')
-        ingest_cards_file(conn, jsonl_file, language_ids)
-        logger.info('Staging table ingested!')
+        ingest_stats = ingest_cards_file(conn, jsonl_file, language_ids)
+        logger.info(f'Staging table ingested: {ingest_stats.staged_rows} cards ready to merge')
         logger.info('Merging card table')
-        merge_cards(conn)
+        merge_stats = merge_cards(conn)
         delete_staging_table(conn)
+        skipped = ingest_stats.skipped_unsupported + ingest_stats.skipped_malformed
+        logger.info(
+            f'Import summary: {ingest_stats.total_rows} rows read, '
+            f'{merge_stats.inserted} cards inserted, '
+            f'{merge_stats.updated} cards updated, '
+            f'{merge_stats.deleted} cards deleted, '
+            f'{skipped} rows skipped; '
+            f'{merge_stats.final_count} cards in database'
+        )
     finally:
         conn.close()
 
