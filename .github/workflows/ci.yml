@@ -17,7 +17,7 @@ jobs:
           enable-cache: true
           cache-python: true
       - name: Install backend dependencies
-        run: uv sync --frozen
+        run: uv sync --frozen --group scripts
       - name: Run backend tests
         run: uv run python -m pytest tests
       - name: Run Ruff lint

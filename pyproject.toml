@@ -30,10 +30,12 @@ dev = [
     "pre-commit==4.7.0",
     # for type checking
     "ty==1.5.0",
+    # self-contained ICU wheels used by card generation tests
+    "icu4py==1.2.0",
 ]
 scripts = [
     # used by the card generation script
-    "pyicu==2.17",
+    "icu4py==1.2.0",
 ]
 
 [tool.uv]
@@ -50,7 +52,3 @@ quote-style = "single"
 [tool.ty.environment]
 # Match the minimum Python version declared in requires-python.
 python-version = "3.11"
-
-[tool.ty.analysis]
-# PyICU is optional and only installed through the scripts dependency group.
-replace-imports-with-any = ["icu"]
