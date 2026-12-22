@@ -2,7 +2,7 @@
 Online cloze deletion tool focused on grammar
 
 
-[![Build Status](https://travis-ci.org/jacopofar/grammar-quiz.svg?branch=master)](https://travis-ci.org/jacopofar/grammar-quiz)
+[![CI](https://github.com/jacopofar/grammar-quiz/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/jacopofar/grammar-quiz/actions/workflows/ci.yml)
 
 This is a project for the [Kodoeba event](https://blog.tatoeba.org/2020/05/announcing-kodoeba-1.html) organized
 by Tatoeba.
