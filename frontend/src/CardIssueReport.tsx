@@ -6,10 +6,10 @@ interface Props {
   onReportDone: (type?: string, description?: string) => void
 }
 
-const issueTypes =[
+const issueTypes = [
   {text: 'Wrong answer', value: 'WRONG'},
   {text: 'Multiple valid answers', value: 'MULTI'},
-  {text: 'Other', value: 'MULTI'}
+  {text: 'Other', value: 'OTHER'}
 ]
 
 function CardIssueReport(props: Props) {
