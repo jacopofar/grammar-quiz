@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import update from 'immutability-helper';
 
 import { Card } from './Quiz'
@@ -113,27 +113,29 @@ interface CardProps {
 }
 
 function ClozeCard(props: CardProps) {
-  //clozes and associated answers
-  const [clozes, setClozes] = useState<string[]>(['ERROR'])
-  const [answers, setAnswers] = useState<string[]>(['ERROR'])
+  // clozes are derived synchronously so raw cloze markup is never rendered
+  const clozes = props.card.toTokens.filter(t => t.startsWith('{{'))
+  // answers given to the current card
+  const [answers, setAnswers] = useState<string[]>(() => clozes.map(() => ''))
   // whether answers should be shown
   const [showAnswers, setShowAnswers] = useState<boolean>(false)
   // whether the user is seeing the modal for issue reporting
   const [inIssueModal, setInIssueModal] = useState<boolean>(false)
   // free-form hint and explanations note an user can store
-  const [freeExplanation, setFreeExplanation] = useState<string>('')
-  const [freeHint, setFreeHint] = useState<string>('')
+  const [freeExplanation, setFreeExplanation] = useState<string>(
+    props.card.explanation || '')
+  const [freeHint, setFreeHint] = useState<string>(props.card.hint || '')
+  const [stateCard, setStateCard] = useState(props.card)
 
-  useEffect(() => {
-    // when the props changes, hide the tips and reset the previous answers
+  if (stateCard !== props.card) {
+    // reset all per-card state before the new card is committed to the DOM
+    setStateCard(props.card)
+    setAnswers(clozes.map(() => ''))
     setShowAnswers(false)
-    const newClozes = props.card.toTokens.filter(t => t.startsWith('{{'))
-    setClozes(newClozes)
-    setAnswers(newClozes.map(e => ''))
+    setInIssueModal(false)
     setFreeHint(props.card.hint || '')
     setFreeExplanation(props.card.explanation || '')
-
-  }, [props.card])
+  }
 
   /**
    * Called when the form is submitted. This has two cases:

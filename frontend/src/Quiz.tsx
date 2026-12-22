@@ -156,17 +156,18 @@ function Quiz(props: Props) {
   }
 
   if (cardIdx < cards.length){
+    const card = cards[cardIdx]
     return(
     <div>
       <ClozeCard
-        card={cards[cardIdx]}
+        card={card}
         onAnswer={handleAnswer}
         onNextCard={() => {setCardIdx(cardIdx + 1)}}
         onTrouble={handleWrongCard}
         onNoteTaking={takeNote}
         loggedIn={props.loggedIn}
-        // this is used only to force the props reset
-        key={cardIdx}
+        // force a fresh component for every card occurrence
+        key={`${cardIdx}-${card.fromId}-${card.toId}`}
       />
       <div className="ui segment">
         <p>Sentence {cardIdx + 1} of {cards.length}, including repetitions</p>
