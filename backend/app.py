@@ -7,7 +7,6 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-import orjson
 from fastapi import FastAPI, status
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -611,7 +610,9 @@ async def revision_logs(request: Request):
                         decode_json_field(row, 'expected_answers')
                         decode_json_field(row, 'to_tokens')
                         row['correct'] = bool(row['correct'])
-                        log_file.write(orjson.dumps(row) + b'\n')
+                        log_file.write(
+                            json.dumps(row, ensure_ascii=False, separators=(',', ':')).encode('utf-8') + b'\n'
+                        )
             finally:
                 await cursor.close()
         archive.writestr('README.md', EXPORT_README)
