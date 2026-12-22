@@ -1,5 +1,4 @@
-
-INSERT INTO card_user_state AS cus(
+INSERT INTO card_user_state (
     from_id,
     to_id,
     account_id,
@@ -8,18 +7,22 @@ INSERT INTO card_user_state AS cus(
     ef_factor
     )
 VALUES(
-     $1,
-     $2,
-     $3,
-     current_timestamp + '1 day' :: INTERVAL,
-     1,
-     2.65
+    :from_id,
+    :to_id,
+    :account_id,
+    datetime('now', '+1 day'),
+    1,
+    2.65
  )
 ON CONFLICT (from_id, to_id, account_id)
 DO UPDATE SET
-     next_review = current_timestamp + ROUND(cus.i_factor) * '1 day' :: INTERVAL,
-     i_factor    = CASE
-           WHEN cus.i_factor = 1
-               THEN 6
-           ELSE round(cus.i_factor * cus.ef_factor) END,
-     ef_factor   = GREATEST(1.3, cus.ef_factor + 0.15)
+    next_review = datetime(
+        'now',
+        '+' || CAST(ROUND(card_user_state.i_factor) AS INTEGER) || ' days'
+    ),
+    i_factor = CASE
+        WHEN card_user_state.i_factor = 1
+            THEN 6
+        ELSE CAST(ROUND(card_user_state.i_factor * card_user_state.ef_factor) AS INTEGER)
+    END,
+    ef_factor = MAX(1.3, card_user_state.ef_factor + 0.15)

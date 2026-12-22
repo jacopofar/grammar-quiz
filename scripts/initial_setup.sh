@@ -1,6 +1,6 @@
 # this script can create an initial DB and populate it
 # is supposed to run in the same container of the app
-apt-get update && apt-get install -y libicu-dev pkg-config wget postgresql-client
+apt-get update && apt-get install -y libicu-dev pkg-config wget sqlite3
 uv sync --group scripts
 wget https://downloads.tatoeba.org/exports/sentences.tar.bz2
 tar -xvjf sentences.tar.bz2
@@ -10,6 +10,6 @@ tar -xvjf links.tar.bz2
 rm links.tar.bz2
 uv run --no-sync python generate_cards/generate.py sentences.csv links.csv
 # define the schema
-psql $PG_CONN_STR -f populate_db/schema.sql
+sqlite3 "$SQLITE_DB_PATH" < populate_db/schema.sql
 # now populate the DB
 PYTHONPATH=populate_db/ uv run --no-sync python populate_db/populate_db/populate.py universal_cards.jsonl

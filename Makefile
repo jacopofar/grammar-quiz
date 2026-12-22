@@ -40,30 +40,6 @@ test-backend:
 	uv run python -m pytest tests
 
 
-# this abomination really should be done better. How?
-# pg_virtualenv is not cross platform, travis has its own working solution
-# everything else require manual operations...
-# still would be nice to differentiate tests and run only the "destructive" ones here
-.PHONY: create-local-test-postgres
-create-local-test-postgres:
-	docker run --name grammar-quiz-test-db -p 15432:5432 -e POSTGRES_PASSWORD=testpassword -d postgres:19
-	# wait for the DB to be up
-	docker exec grammar-quiz-test-db sh -c 'until pg_isready; do echo "Waiting for the DB to be up..."; sleep 2; done'
-	docker exec grammar-quiz-test-db sh -c "echo 'CREATE USER foo WITH PASSWORD '\''secret'\'' LOGIN;' |psql -U postgres"
-	docker exec grammar-quiz-test-db sh -c "echo 'CREATE DATABASE grammarquiz OWNER foo;' |psql -U postgres"
-	# create empty schema
-	docker cp scripts/populate_db/schema.sql grammar-quiz-test-db:/schema.sql
-	docker exec grammar-quiz-test-db sh -c "psql -U postgres -f /schema.sql grammarquiz"
-	# insert test data
-	docker cp tests/database_content.sql grammar-quiz-test-db:/database_content.sql
-	docker exec grammar-quiz-test-db sh -c "psql -U postgres -q -f /database_content.sql grammarquiz"
-	# now use PG_CONN_STR=postgresql://postgres:testpassword@localhost:15432/grammarquiz
-
-.PHONY: destroy-local-test-postgres
-destroy-local-test-postgres:
-	docker kill grammar-quiz-test-db
-	docker rm grammar-quiz-test-db
-
 .PHONY: test-all
 test-all: test-backend test-frontend
 

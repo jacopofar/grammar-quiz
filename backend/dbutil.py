@@ -2,8 +2,9 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 from importlib import resources
 import logging
+import sqlite3
 
-import asyncpg
+import aiosqlite
 from fastapi import FastAPI
 
 import backend.sql
@@ -11,30 +12,88 @@ from backend.config import Config
 
 config = Config()
 
-__db_pool: asyncpg.pool.Pool = None
-
 logger = logging.getLogger()
+
+
+async def _open_connection() -> aiosqlite.Connection:
+    conn = await aiosqlite.connect(
+        str(config.sqlite_db_path),
+        timeout=5.0,
+        isolation_level=None,
+    )
+    conn.row_factory = sqlite3.Row
+    for pragma in (
+        'PRAGMA busy_timeout=5000',
+        'PRAGMA foreign_keys=ON',
+        'PRAGMA synchronous=NORMAL',
+        'PRAGMA journal_mode=WAL',
+    ):
+        cursor = await conn.execute(pragma)
+        await cursor.close()
+    return conn
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global __db_pool
-    logger.debug('App did startup, creating connection pool')
-    __db_pool = await asyncpg.create_pool(
-        dsn=str(config.pg_conn_str),
-        command_timeout=10,
-        )
-    try:
-        yield
-    finally:
-        logger.debug('App shutting down, terminating connection pool')
-        await __db_pool.close()
+    logger.debug(
+        'App did startup, opening sqlite database %s',
+        config.sqlite_db_path,
+    )
+    conn = await _open_connection()
+    await conn.close()
+    yield
+    logger.debug('App shutting down')
 
 
 @asynccontextmanager
 async def get_conn():
-    async with __db_pool.acquire() as conn:
+    conn = await _open_connection()
+    try:
         yield conn
+    finally:
+        await conn.close()
+
+
+@asynccontextmanager
+async def transaction(conn: aiosqlite.Connection):
+    """Start a short write transaction, acquiring the write lock immediately."""
+    cursor = await conn.execute('BEGIN IMMEDIATE')
+    await cursor.close()
+    try:
+        yield conn
+    except BaseException:
+        cursor = await conn.execute('ROLLBACK')
+        await cursor.close()
+        raise
+    else:
+        cursor = await conn.execute('COMMIT')
+        await cursor.close()
+
+
+async def fetch_all(conn: aiosqlite.Connection, query: str, params=None):
+    cursor = await conn.execute(query, params or {})
+    try:
+        rows = await cursor.fetchall()
+    finally:
+        await cursor.close()
+    return [dict(row) for row in rows]
+
+
+async def fetch_one(conn: aiosqlite.Connection, query: str, params=None):
+    cursor = await conn.execute(query, params or {})
+    try:
+        row = await cursor.fetchone()
+    finally:
+        await cursor.close()
+    return dict(row) if row is not None else None
+
+
+async def execute(conn: aiosqlite.Connection, query: str, params=None):
+    cursor = await conn.execute(query, params or {})
+    try:
+        return cursor.lastrowid
+    finally:
+        await cursor.close()
 
 
 @lru_cache()

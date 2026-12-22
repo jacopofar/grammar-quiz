@@ -16,7 +16,7 @@ This project will be completely FOSS and the produced data will be published whe
 
 ## How to run
 
-First you need to import the Tatoeba data into a local Postgres DB. Look at the `scripts` folder for the various steps
+First you need to import the Tatoeba data into a local SQLite DB. Look at the `scripts` folder for the various steps
  and relative instructions. There are a few steps:
  * build the lemma dataset, using a dump of en.wiktionary to extract lists of inflected words
  * generate the cards from an export of Tatoeba sentences
@@ -40,15 +40,13 @@ Use `make build-docker-image` to build the Docker image, then run it with
 
     dotenv docker run --name grammarquiz --env-file env.list -p 8000:8000 grammarquiz:latest
 
-or, if you want to connect to a postgres instance running in docker:
-
-    dotenv docker run --name grammarquiz --env-file env.list --link grammar-quiz-db -p 8000:8000 grammarquiz:latest
-
-in this case the environment variable PG_CONN_STR needs
+`SQLITE_DB_PATH` in `env.list` must point to the SQLite database file. When running the app in Docker, make sure
+that file (or its containing directory) is mounted into the container.
 
 ## Test
 
-To test use `make local-install` and then `make test-all`
+To test use `make local-install` and then `make test-all`. Backend tests create a temporary SQLite database
+automatically.
 
 ## Roadmap
 

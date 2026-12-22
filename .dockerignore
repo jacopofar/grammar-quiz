@@ -11,3 +11,4 @@ frontend/build
 backend/.venv
 backend/static
 .git
+*.sqlite3*

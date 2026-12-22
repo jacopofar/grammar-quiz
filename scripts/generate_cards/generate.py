@@ -180,7 +180,7 @@ def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
     print(f'Found {len(pairs)} sentence pairs, shuffling...')
     # this is because similar sentences are inserted close in time
     # by shuffling they will be inserted in random order and an unsorted
-    # select in postgres will give them in that order in the current
+    # select in sqlite will give them in that order in the current
     # implementation. Decent random sampling from the DB is a bit expensive
     Random(42).shuffle(pairs)
     print('Shuffled')

@@ -2,14 +2,13 @@ Script to initialize the database with the card data.
 
 Once you used the `generate_cards` script you'll want to put them in a DB to run the web app.
 
-First, you need a Postgres database. You can quickly create a local one with Docker:
+First, create a local SQLite database file and apply the schema:
 
-    docker run --name grammar-quiz-db -v grammar-quiz-db:/var/lib/postgresql/data -p 5452:5432 -e POSTGRES_PASSWORD=secret -d postgres:19
+    sqlite3 grammar_quiz.sqlite3 < schema.sql
 
-This will create a local database listening at port `5452` with default password `secret` for user `postgres`.
-Or you can install Postgres using the installer fromt he website or your system package manager.
+If the `sqlite3` command is not installed, you can use Python instead:
 
-In this database, run the code in `schema.sql` to create the empty tables.
+    python3 -c "import sqlite3; conn = sqlite3.connect('grammar_quiz.sqlite3'); conn.executescript(open('schema.sql').read()); conn.close()"
 
 Then, install the dependencies with uv:
 
@@ -17,9 +16,15 @@ Then, install the dependencies with uv:
 
 Run with
 
-    export PG_CONN_STR=postgresql://postgres:secret@localhost:5452/grammarquiz
+    export SQLITE_DB_PATH=grammar_quiz.sqlite3
     export PYTHONPATH=.
     uv run python populate_db/populate.py universal_cards.jsonl
 
-the first command sets the environment variable used to retrieve the connection string. This is in the
-[standard format used by libpq](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING).
+This script processes the [sentence and links files provided by Tatoeba](https://tatoeba.org/downloads) and builds
+a collection of "grammar flashcards" in TSV and JSONL format.
+
+The clozes are generated using word frequency to determine which words should be covered, assuming the most frequent
+tokens have a grammatical role (articles, preposition, etc.).
+
+The TSV file can be filtered for the desired language and imported in Anki, whiel the JSONL contains more metadata and
+can be later imported in a database or further processed.

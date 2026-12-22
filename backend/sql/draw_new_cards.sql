@@ -18,14 +18,14 @@ FROM
         LEFT JOIN card_user_state cus
                   ON c.from_id = cus.from_id
                       AND c.to_id = cus.to_id
-                      AND cus.account_id = $3
+                      AND cus.account_id = :account_id
         LEFT JOIN card_trouble tro
                   ON c.from_id = tro.from_id
                       AND c.to_id = tro.to_id
-                      AND tro.account_id = $3
+                      AND tro.account_id = :account_id
 WHERE
-      fl.iso693_3 = ANY ($2)
-  AND tl.iso693_3 = $1
+      fl.iso693_3 IN (SELECT value FROM json_each(:source_langs))
+  AND tl.iso693_3 = :target_lang
   AND cus.account_id IS NULL
   AND tro.account_id IS NULL
 LIMIT 20

@@ -11,3 +11,4 @@ scripts/sentences.csv
 # data processed to populate the DB
 scripts/*.jsonl
 scripts/*.tsv
+*.sqlite3*

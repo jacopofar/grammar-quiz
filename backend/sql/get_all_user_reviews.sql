@@ -12,4 +12,4 @@ FROM revlog rl
     ON c.from_id = rl.from_id
       AND c.to_id = rl.to_id
 WHERE
-    account_id = $1
+    account_id = :account_id

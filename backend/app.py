@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from hashlib import sha256
+import json
 import logging
 from pathlib import Path
 import secrets
@@ -12,7 +14,15 @@ from pydantic import BaseModel
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, StreamingResponse
 
-from backend.dbutil import get_conn, lifespan, get_sql
+from backend.dbutil import (
+    execute,
+    fetch_all,
+    fetch_one,
+    get_conn,
+    get_sql,
+    lifespan,
+    transaction,
+)
 from backend.auth import attach_auth
 
 logger = logging.getLogger()
@@ -21,6 +31,13 @@ logger.setLevel(logging.DEBUG)
 app = FastAPI(lifespan=lifespan)
 
 attach_auth(app)
+
+
+def decode_json_field(row, field):
+    if row is not None and isinstance(row.get(field), str):
+        row[field] = json.loads(row[field])
+    return row
+
 
 # TODO later use a reverse proxy to serve static files
 # this works perfectly for now
@@ -46,20 +63,22 @@ async def get_languages(request: Request):
     current_user = request.session.get('id', 1)
 
     async with get_conn() as conn:
-        langs = await conn.fetch("""
+        langs = await fetch_all(conn, """
             SELECT iso693_3, name FROM language
             """)
-        latest = await conn.fetchrow(
+        latest = await fetch_one(
+            conn,
             """
             SELECT
                 src_langs, tgt_lang
             FROM latest_language
-                WHERE account_id = $1
+                WHERE account_id = :account_id
             """,
-            current_user)
+            {'account_id': current_user})
         if latest is None:
             return dict(languages=langs)
         else:
+            decode_json_field(latest, 'src_langs')
             return dict(languages=langs, selected=latest)
 
 
@@ -76,62 +95,76 @@ async def draw_cards(qr: QuizRequest, request: Request):
     brand new cards.
     """
     current_user = request.session.get('id', 1)
+    params = {
+        'target_lang': qr.target_lang,
+        'source_langs': json.dumps(qr.source_langs),
+        'account_id': current_user,
+    }
 
     async with get_conn() as conn:
-        cards_new = await conn.fetch(
-            get_sql('draw_new_cards'),
-            qr.target_lang,
-            qr.source_langs,
-            current_user)
         if current_user == 1:
+            cards_new = await fetch_all(
+                conn, get_sql('draw_new_cards'), params)
+            for card in cards_new:
+                decode_json_field(card, 'to_tokens')
             return cards_new
 
-        # store the selected language so next time the menu can show it directly
-        await conn.execute(
-            'DELETE FROM latest_language WHERE account_id=$1', current_user)
-        await conn.execute(
-            """
-            INSERT INTO latest_language(
-                account_id, src_langs, tgt_lang
-                ) VALUES ($1, $2, $3)""",
-            current_user,
-            qr.source_langs,
-            qr.target_lang
-                )
-        expired_cards = await conn.fetch(
-            get_sql('get_expired_cards'),
-            current_user)
-        # TODO postgres insists in merging cards and languages before the join
-        # with the user card state which is very selective
-        # this is a workaround, the join is done in the backend
-        languages_l = await conn.fetch(
-            'SELECT id, name, iso693_3 FROM language')
-        src_langs = {}
-        to_lang_id = set()
-        to_lang_name = None
-        for lng in languages_l:
-            if lng['iso693_3'] == qr.target_lang:
-                to_lang_id = lng['id']
-                to_lang_name = lng['name']
+        async with transaction(conn):
+            cards_new = await fetch_all(
+                conn, get_sql('draw_new_cards'), params)
+            for card in cards_new:
+                decode_json_field(card, 'to_tokens')
 
-            if lng['iso693_3'] in qr.source_langs:
-                src_langs[lng['id']] = (lng['iso693_3'], lng['name'])
+            # store the selected language so next time the menu can show it directly
+            await execute(
+                conn,
+                'DELETE FROM latest_language WHERE account_id = :account_id',
+                {'account_id': current_user})
+            await execute(
+                conn,
+                """
+                INSERT INTO latest_language(
+                    account_id, src_langs, tgt_lang
+                    ) VALUES (:account_id, :src_langs, :tgt_lang)""",
+                {
+                    'account_id': current_user,
+                    'src_langs': json.dumps(qr.source_langs),
+                    'tgt_lang': qr.target_lang,
+                })
+            expired_cards = await fetch_all(
+                conn,
+                get_sql('get_expired_cards'),
+                {'account_id': current_user})
+            languages_l = await fetch_all(
+                conn,
+                'SELECT id, name, iso693_3 FROM language')
+            src_langs = {}
+            to_lang_id = None
+            to_lang_name = None
+            for lng in languages_l:
+                if lng['iso693_3'] == qr.target_lang:
+                    to_lang_id = lng['id']
+                    to_lang_name = lng['name']
 
-        expired_cards = [
-            dict(ec.items()) for ec in expired_cards
-            if ec['from_lang'] in src_langs and ec['to_lang'] == to_lang_id]
+                if lng['iso693_3'] in qr.source_langs:
+                    src_langs[lng['id']] = (lng['iso693_3'], lng['name'])
 
-        for ec in expired_cards:
-            ec['from_language_code'] = src_langs[ec['from_lang']][0]
-            ec['from_language'] = src_langs[ec['from_lang']][1]
+            converted_expired_cards = []
+            for ec in expired_cards:
+                decode_json_field(ec, 'to_tokens')
+                if ec['from_lang'] not in src_langs or ec['to_lang'] != to_lang_id:
+                    continue
+                ec['from_language_code'] = src_langs[ec['from_lang']][0]
+                ec['from_language'] = src_langs[ec['from_lang']][1]
 
-            ec['to_language_code'] = qr.target_lang
-            ec['to_language'] = to_lang_name
+                ec['to_language_code'] = qr.target_lang
+                ec['to_language'] = to_lang_name
 
-            del ec['from_lang']
-            del ec['to_lang']
+                del ec['from_lang']
+                del ec['to_lang']
+                converted_expired_cards.append(ec)
 
-        return expired_cards + cards_new
+            return converted_expired_cards + cards_new
 
 
 class CardAnswer(BaseModel):
@@ -153,46 +186,49 @@ async def register_answer(ans: CardAnswer, request: Request):
     """
     current_user = request.session.get('id', 1)
     async with get_conn() as conn:
-        await conn.execute(
-            get_sql('insert_revlog'),
-            ans.from_id,
-            ans.to_id,
-            current_user,
-            ans.given_answers,
-            ans.expected_answers,
-            ans.correct
-        )
-        # user 1 is the anonymous user, so there's no revision time update
-        if current_user == 1:
+        async with transaction(conn):
+            await execute(
+                conn,
+                get_sql('insert_revlog'),
+                {
+                    'from_id': ans.from_id,
+                    'to_id': ans.to_id,
+                    'account_id': current_user,
+                    'review_time': datetime.now(timezone.utc).strftime(
+                        '%Y-%m-%d %H:%M:%S.%f'),
+                    'answers': json.dumps(ans.given_answers),
+                    'expected_answers': json.dumps(ans.expected_answers),
+                    'correct': int(ans.correct),
+                })
+            # user 1 is the anonymous user, so there's no revision time update
+            if current_user == 1:
+                return 'OK'
+            # repetitions in the same session do not affect further the state
+            if not ans.repetition:
+                if ans.correct:
+                    # correct, roughly equivalent to "Easy" in Anki
+                    # EF = EF + 0.15
+                    #  if new, EF is 2.5 + 0.15 = 2.65
+                    # I = 1 iif new card
+                    # I = 6 iif I = 1
+                    # I = round(I * EF) iif I > 1 and not new card
+                    # next review in I days
+                    query = get_sql('reschedule_correct_card')
+                else:
+                    # not correct, roughly equivalent to "Again" in Anki
+                    # EF = max(1.3, EF - 0.2)
+                    #  if new, EF is assumed 2.5, so will become 2.5 - 0.2 = 2.3
+                    # I = 1
+                    query = get_sql('reschedule_wrong_card')
+                await execute(
+                    conn,
+                    query,
+                    {
+                        'from_id': ans.from_id,
+                        'to_id': ans.to_id,
+                        'account_id': current_user,
+                    })
             return 'OK'
-        # repetitions in the same session do not affect further the state
-        if not ans.repetition:
-            if ans.correct:
-                # correct, roughly equivalent to "Easy" in Anki
-                # EF = EF + 0.15
-                #  if new, EF is 2.5 + 0.15 = 2.65
-                # I = 1 iif new card
-                # I = 6 iif I = 1
-                # I = round(I * EF) iif I > 1 and not new card
-                # next review in I days
-                await conn.execute(
-                    get_sql('reschedule_correct_card'),
-                    ans.from_id,
-                    ans.to_id,
-                    current_user
-                )
-            else:
-                # not correct, roughly equivalent to "Again" in Anki
-                # EF = max(1.3, EF - 0.2)
-                #  if new, EF is assumed 2.5, so will become 2.5 - 0.2 = 2.3
-                # I = 1
-                await conn.execute(
-                    get_sql('reschedule_wrong_card'),
-                    ans.from_id,
-                    ans.to_id,
-                    current_user
-                )
-        return 'OK'
 
 
 class IssueReport(BaseModel):
@@ -206,32 +242,45 @@ class IssueReport(BaseModel):
 async def report_issue(issue: IssueReport, request: Request):
     current_user = request.session.get('id', 1)
     async with get_conn() as conn:
-        await conn.fetchrow(
-            """
-            INSERT INTO card_trouble (
-                from_id, to_id, account_id, ts, description, issue_type)
-            VALUES
-                ($1, $2, $3, current_timestamp, $4, $5)
-            """,
-            issue.from_id,
-            issue.to_id,
-            current_user,
-            issue.description,
-            issue.issue_type,
-            )
-        if current_user != 1:
-            await conn.execute(
+        async with transaction(conn):
+            await execute(
+                conn,
                 """
-                DELETE FROM card_user_state
-                WHERE
-                    from_id = $1
-                    AND to_id = $2
-                    AND account_id = $3
+                INSERT INTO card_trouble (
+                    from_id, to_id, account_id, ts, description, issue_type)
+                VALUES
+                    (
+                        :from_id,
+                        :to_id,
+                        :account_id,
+                        CURRENT_TIMESTAMP,
+                        :description,
+                        :issue_type
+                    )
                 """,
-                issue.from_id,
-                issue.to_id,
-                current_user,
-            )
+                {
+                    'from_id': issue.from_id,
+                    'to_id': issue.to_id,
+                    'account_id': current_user,
+                    'description': issue.description,
+                    'issue_type': issue.issue_type,
+                })
+            if current_user != 1:
+                await execute(
+                    conn,
+                    """
+                    DELETE FROM card_user_state
+                    WHERE
+                        from_id = :from_id
+                        AND to_id = :to_id
+                        AND account_id = :account_id
+                    """,
+                    {
+                        'from_id': issue.from_id,
+                        'to_id': issue.to_id,
+                        'account_id': current_user,
+                    },
+                )
     return 'OK'
 
 
@@ -248,37 +297,50 @@ async def register_user(cred: UserCreationRequest, request: Request):
     or return a JSON with the error field describing the problem.
     """
     async with get_conn() as conn:
-        found = await conn.fetchrow(
-            """
-            SELECT 1 FROM
-                account_internal
-                WHERE username = $1
-            """,
-            cred.username)
-        if found is not None:
-            return JSONResponse(
-                dict(error='An user with this name already exists'),
-                status_code=status.HTTP_409_CONFLICT,
-            )
-        alphabet = string.ascii_letters + string.digits
-        salt = ''.join(secrets.choice(alphabet) for i in range(8))
-        hs = sha256((cred.password + salt).encode('utf-8')).hexdigest()
-        res = await conn.fetchrow(
-            """
-            INSERT INTO account_internal(
-                username,
-                password_hash,
-                password_salt)
-            VALUES ($1, $2, $3)
-            RETURNING id
-            """,
-            cred.username,
-            hs,
-            salt)
-        id_ = res['id']
-        request.session['name'] = cred.username
-        request.session['id'] = id_
-        return 'OK'
+        async with transaction(conn):
+            found = await fetch_one(
+                conn,
+                """
+                SELECT 1 FROM
+                    account_internal
+                    WHERE username = :username
+                """,
+                {'username': cred.username})
+            if found is not None:
+                return JSONResponse(
+                    dict(error='An user with this name already exists'),
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            alphabet = string.ascii_letters + string.digits
+            salt = ''.join(secrets.choice(alphabet) for i in range(8))
+            hs = sha256((cred.password + salt).encode('utf-8')).hexdigest()
+            id_ = await execute(
+                conn,
+                'INSERT INTO account DEFAULT VALUES')
+            await execute(
+                conn,
+                """
+                INSERT INTO account_internal(
+                    id,
+                    username,
+                    password_hash,
+                    password_salt)
+                VALUES (
+                    :id,
+                    :username,
+                    :password_hash,
+                    :password_salt
+                )
+                """,
+                {
+                    'id': id_,
+                    'username': cred.username,
+                    'password_hash': hs,
+                    'password_salt': salt,
+                })
+            request.session['name'] = cred.username
+            request.session['id'] = id_
+            return 'OK'
 
 
 # identical to creation request, but keeping the name was confusing
@@ -295,13 +357,14 @@ async def login(cred: UserLoginRequest, request: Request):
     or return a JSON with the error field describing the problem.
     """
     async with get_conn() as conn:
-        found = await conn.fetchrow(
+        found = await fetch_one(
+            conn,
             """
             SELECT id, password_hash, password_salt FROM
                 account_internal
-                WHERE username = $1
+                WHERE username = :username
             """,
-            cred.username)
+            {'username': cred.username})
         if found is None:
             return JSONResponse(
                 dict(error='Invalid credentials'),
@@ -344,14 +407,18 @@ async def take_note(note: NoteAboutCard, request: Request):
             status_code=status.HTTP_403_FORBIDDEN,
         )
     async with get_conn() as conn:
-        await conn.execute(
-            get_sql('upsert_card_notes'),
-            note.from_id,
-            note.to_id,
-            current_user,
-            note.hint,
-            note.explanation,
-        )
+        async with transaction(conn):
+            await execute(
+                conn,
+                get_sql('upsert_card_notes'),
+                {
+                    'from_id': note.from_id,
+                    'to_id': note.to_id,
+                    'account_id': current_user,
+                    'hint': note.hint,
+                    'explanation': note.explanation,
+                },
+            )
 
 
 @app.get("/my_revision_stats")
@@ -368,9 +435,10 @@ async def my_revision_stats(request: Request):
             status_code=status.HTTP_403_FORBIDDEN,
         )
     async with get_conn() as conn:
-        return await conn.fetch(
+        return await fetch_all(
+            conn,
             get_sql('get_user_stats'),
-            current_user,
+            {'account_id': current_user},
         )
 
 
@@ -389,15 +457,21 @@ async def revision_logs(request: Request):
         )
 
     async def stream_revlogs(current_user):
-        print('Streaming for user', current_user)
         async with get_conn() as conn:
-            async with conn.transaction():
+            cursor = await conn.execute(
+                get_sql('get_all_user_reviews'),
+                {'account_id': current_user})
+            try:
                 nl = '\n'.encode()
-                async for record in conn.cursor(
-                    get_sql('get_all_user_reviews'),
-                        current_user):
-                    print(record)
-                    yield orjson.dumps(dict(record)) + nl
+                async for record in cursor:
+                    row = dict(record)
+                    decode_json_field(row, 'answers')
+                    decode_json_field(row, 'expected_answers')
+                    decode_json_field(row, 'to_tokens')
+                    row['correct'] = bool(row['correct'])
+                    yield orjson.dumps(row) + nl
+            finally:
+                await cursor.close()
 
     return StreamingResponse(
         stream_revlogs(current_user),

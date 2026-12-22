@@ -22,5 +22,5 @@ FROM
            AND cus.account_id = cn.account_id
 
 WHERE
-      cus.account_id = $1
-  AND cus.next_review < current_timestamp
+      cus.account_id = :account_id
+  AND cus.next_review < CURRENT_TIMESTAMP

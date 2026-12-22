@@ -5,7 +5,7 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse
 
 from backend.config import Config
-from backend.dbutil import get_conn
+from backend.dbutil import execute, fetch_one, get_conn, transaction
 
 config = Config()
 
@@ -48,29 +48,32 @@ def attach_auth(app: FastAPI):
             raise HTTPException(
                 status_code=401, detail="Could not retrieve Google user info")
         async with get_conn() as conn:
-            found = await conn.fetchrow(
-                """
-                SELECT id, mail FROM
-                    account_google
-                    WHERE mail = $1
-                """,
-                user['email'])
-            if found is None:
-                res = await conn.fetchrow(
+            async with transaction(conn):
+                found = await fetch_one(
+                    conn,
                     """
-                        INSERT INTO account_google(mail)
-                        VALUES ($1)
-                        RETURNING id
+                    SELECT id, mail FROM
+                        account_google
+                        WHERE mail = :mail
                     """,
-                    user['email'],
-                    )
-                id_ = res['id']
-            else:
-                id_ = found['id']
+                    {'mail': user['email']})
+                if found is None:
+                    id_ = await execute(
+                        conn,
+                        'INSERT INTO account DEFAULT VALUES')
+                    await execute(
+                        conn,
+                        """
+                            INSERT INTO account_google(id, mail)
+                            VALUES (:id, :mail)
+                        """,
+                        {'id': id_, 'mail': user['email']})
+                else:
+                    id_ = found['id']
 
-            request.session['id'] = id_
-            request.session['name'] = user['given_name']
-            return RedirectResponse(url='/')
+                request.session['id'] = id_
+                request.session['name'] = user['given_name']
+                return RedirectResponse(url='/')
 
     @app.post('/login/logout')
     async def logout(request: Request):
