@@ -1,10 +1,8 @@
+import asyncio
 import json
 import logging
-import secrets
-import string
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from hashlib import sha256
 from pathlib import Path
 
 import orjson
@@ -24,6 +22,7 @@ from backend.dbutil import (
     transaction,
 )
 from backend.dbutil import lifespan as db_lifespan
+from backend.passwords import hash_password, verify_password
 
 logger = logging.getLogger()
 logger.setLevel(logging.DEBUG)
@@ -308,6 +307,7 @@ async def register_user(cred: UserCreationRequest, request: Request):
     Sets the session and return OK when the user could be created,
     or return a JSON with the error field describing the problem.
     """
+    password_hash = await asyncio.to_thread(hash_password, cred.password)
     async with get_conn() as conn, transaction(conn):
         found = await fetch_one(
             conn,
@@ -323,9 +323,6 @@ async def register_user(cred: UserCreationRequest, request: Request):
                 {'error': 'An user with this name already exists'},
                 status_code=status.HTTP_409_CONFLICT,
             )
-        alphabet = string.ascii_letters + string.digits
-        salt = ''.join(secrets.choice(alphabet) for i in range(8))
-        hs = sha256((cred.password + salt).encode('utf-8')).hexdigest()
         id_ = await execute(conn, 'INSERT INTO account DEFAULT VALUES')
         await execute(
             conn,
@@ -345,8 +342,8 @@ async def register_user(cred: UserCreationRequest, request: Request):
             {
                 'id': id_,
                 'username': cred.username,
-                'password_hash': hs,
-                'password_salt': salt,
+                'password_hash': password_hash,
+                'password_salt': '',
             },
         )
         request.session['name'] = cred.username
@@ -377,21 +374,39 @@ async def login(cred: UserLoginRequest, request: Request):
             """,
             {'username': cred.username},
         )
-        if found is None:
-            return JSONResponse(
-                {'error': 'Invalid credentials'},
-                status_code=status.HTTP_400_BAD_REQUEST,
+    if found is None:
+        return JSONResponse(
+            {'error': 'Invalid credentials'},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    valid, replacement_hash = await asyncio.to_thread(
+        verify_password,
+        cred.password,
+        found['password_hash'],
+        found['password_salt'],
+    )
+    if not valid:
+        return JSONResponse(
+            {'error': 'Invalid credentials'},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    if replacement_hash is not None:
+        async with get_conn() as conn, transaction(conn):
+            await execute(
+                conn,
+                """
+                UPDATE account_internal
+                SET password_hash = :password_hash, password_salt = ''
+                WHERE id = :id
+                """,
+                {
+                    'id': found['id'],
+                    'password_hash': replacement_hash,
+                },
             )
-        hs = sha256((cred.password + found['password_salt']).encode('utf-8')).hexdigest()
-        if hs == found['password_hash']:
-            request.session['name'] = cred.username
-            request.session['id'] = found['id']
-            return 'OK'
-        else:
-            return JSONResponse(
-                {'error': 'Invalid credentials'},
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+    request.session['name'] = cred.username
+    request.session['id'] = found['id']
+    return 'OK'
 
 
 class NoteAboutCard(BaseModel):
