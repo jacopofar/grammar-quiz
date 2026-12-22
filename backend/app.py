@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from contextlib import asynccontextmanager
 from hashlib import sha256
 import json
 import logging
@@ -20,13 +21,20 @@ from backend.dbutil import (
     fetch_one,
     get_conn,
     get_sql,
-    lifespan,
+    lifespan as db_lifespan,
     transaction,
 )
-from backend.auth import attach_auth
+from backend.auth import attach_auth, log_sso_configuration
 
 logger = logging.getLogger()
 logger.setLevel(logging.DEBUG)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    log_sso_configuration(app)
+    async with db_lifespan(app):
+        yield
+
 
 app = FastAPI(lifespan=lifespan)
 

@@ -10,6 +10,12 @@ def client():
         yield client
 
 
+def test_sso_providers(client):
+    response = client.get('/login/providers')
+    assert response.status_code == 200
+    assert response.json() == {'google': True, 'discord': True}
+
+
 def test_wrong_login(client):
     response = client.post(
         "/login",

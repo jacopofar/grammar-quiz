@@ -2,6 +2,8 @@ import axios from 'axios'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import SsoButtons from './SsoButtons'
+
 function Login() {
   const [username, setUsername] = useState<string>('')
   const [password, setPassword] = useState<string>('')
@@ -54,13 +56,7 @@ function Login() {
             null}
       </form>
       <div className="ui horizontal divider">Or</div>
-      <button
-        className="ui red button"
-        type='button'
-        onClick={() => {window.location.href='/login/googlelogin'}}
-      >
-        Use your Google account
-      </button>
+      <SsoButtons />
       </div>
     </div>
   )
