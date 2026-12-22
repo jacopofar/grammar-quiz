@@ -3,6 +3,9 @@ scripts/generate_cards/*.csv
 scripts/generate_cards/*.jsonl
 scripts/*.jsonl
 scripts/*.tsv
+scripts/*.jsonl.gz
+scripts/*.part
+raw-wiktextract-data.*
 sentences.*
 links.*
 frontend/node_modules

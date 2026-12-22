@@ -1,26 +1,13 @@
-Script to initialize the database with the card data.
+Script to apply the database schema and import generated cards into SQLite.
 
-Once you used the `generate_cards` script you'll want to put them in a DB to run the web app.
-
-Then, install the dependencies with uv from the repository root:
-
-    uv sync
-
-From this directory, create or migrate the SQLite database:
+From a clean checkout, run `make initial-setup` from the repository root; it builds the base forms, generates the
+cards, applies migrations, and populates the database. To run this step manually after generating
+`scripts/universal_cards.jsonl`, run from the repository root:
 
     export SQLITE_DB_PATH=grammar_quiz.sqlite3
-    PYTHONPATH=../.. uv run python -m backend.migrations
+    uv run python -m backend.migrations "$SQLITE_DB_PATH"
+    PYTHONPATH=scripts/populate_db uv run python scripts/populate_db/populate_db/populate.py scripts/universal_cards.jsonl
 
-Run with
-
-    export PYTHONPATH=.
-    uv run python populate_db/populate.py universal_cards.jsonl
-
-This script processes the [sentence and links files provided by Tatoeba](https://tatoeba.org/downloads) and builds
-a collection of "grammar flashcards" in TSV and JSONL format.
-
-The clozes are generated using word frequency to determine which words should be covered, assuming the most frequent
-tokens have a grammatical role (articles, preposition, etc.).
-
-The TSV file can be filtered for the desired language and imported in Anki, whiel the JSONL contains more metadata and
-can be later imported in a database or further processed.
+`SQLITE_DB_PATH` defaults to `grammar_quiz.sqlite3` in the current directory. The population step is incremental:
+it adds new cards, updates changed cards, and removes cards that are no longer present, while preserving existing
+review history and notes for cards that remain.
