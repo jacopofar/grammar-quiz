@@ -47,9 +47,9 @@ test-backend:
 # pg_virtualenv is not cross platform, travis has its own working solution
 # everything else require manual operations...
 # still would be nice to differentiate tests and run only the "destructive" ones here
-.PHONY: create-local-tests-postgres
+.PHONY: create-local-test-postgres
 create-local-test-postgres:
-	docker run --name grammar-quiz-test-db -p 15432:5432 -e POSTGRES_PASSWORD=testpassword -d postgres:12
+	docker run --name grammar-quiz-test-db -p 15432:5432 -e POSTGRES_PASSWORD=testpassword -d postgres:19
 	# wait for the DB to be up
 	docker exec grammar-quiz-test-db sh -c 'until pg_isready; do echo "Waiting for the DB to be up..."; sleep 2; done'
 	docker exec grammar-quiz-test-db sh -c "echo 'CREATE USER foo WITH PASSWORD '\''secret'\'' LOGIN;' |psql -U postgres"

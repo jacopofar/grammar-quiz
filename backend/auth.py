@@ -1,4 +1,3 @@
-from authlib.common.security import generate_token
 from authlib.integrations.starlette_client import OAuth
 from fastapi import FastAPI, HTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -30,24 +29,24 @@ def attach_auth(app: FastAPI):
 
     @app.get("/login/googlelogin")
     async def login(request: Request):
-        redirect_uri = request.url_for('googleauth')
+        redirect_uri = str(request.url_for('googleauth'))
         if 'X-Forwarded-Proto' in request.headers:
             redirect_uri = redirect_uri.replace(
               'http:', request.headers['X-Forwarded-Proto'] + ':')
-        # additional security, nonce is random and validated in case the URL
-        # is read but not the session cookie
-        request.session['nonce'] = generate_token()
 
-        return await oauth.google.authorize_redirect(
-            request, redirect_uri, nonce=request.session['nonce'])
+        # Authlib generates and stores a nonce in the session, then validates
+        # it when the authorization code is exchanged for tokens.
+        return await oauth.google.authorize_redirect(request, redirect_uri)
 
     @app.get('/login/googleauth')
     async def googleauth(request: Request):
         token = await oauth.google.authorize_access_token(request)
-        user = await oauth.google.parse_id_token(request, token)
-        if user['nonce'] != request.session['nonce']:
+        user = token.get('userinfo')
+        if user is None:
+            user = await oauth.google.userinfo(token=token)
+        if user is None:
             raise HTTPException(
-                status_code=401, detail="Wrong nonce value, weird...")
+                status_code=401, detail="Could not retrieve Google user info")
         async with get_conn() as conn:
             found = await conn.fetchrow(
                 """
@@ -71,7 +70,6 @@ def attach_auth(app: FastAPI):
 
             request.session['id'] = id_
             request.session['name'] = user['given_name']
-            del request.session['nonce']
             return RedirectResponse(url='/')
 
     @app.post('/login/logout')

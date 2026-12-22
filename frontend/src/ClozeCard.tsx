@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react'
-import { Button, Divider, Form, Header, Icon, Input, Label, Modal, Segment, TextArea } from 'semantic-ui-react'
+import { useEffect, useState } from 'react'
 import update from 'immutability-helper';
 
 import { Card } from './Quiz'
 import CardIssueReport from './CardIssueReport'
+import { Icon, Modal } from './ui'
 import './ClozeCard.css'
 
 /**
@@ -73,24 +73,29 @@ function ClozeField(props: ClozeFieldProps) {
   const hint = hintFromCloze(props.clozeContent)
   return (
     <span>
-      <Input
-        autoFocus={props.autoFocus}
-        label={hint ? { basic: true, content: `(${hint})` } : null}
-        labelPosition='left'
-        autoCapitalize="off"
-        autoComplete="off"
-        autoCorrect="off"
-        className="clozefield"
-        onChange={(e) => {
-            props.onAnswer(e.target.value)
-            setAnswer(e.target.value)
-          }}
-      />
+      <span className="ui labeled input clozefield">
+        {hint ?
+          <label className="ui basic label">({hint})</label>
+          :
+          null
+        }
+        <input
+          type="text"
+          autoFocus={props.autoFocus}
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          onChange={(e) => {
+              props.onAnswer(e.target.value)
+              setAnswer(e.target.value)
+            }}
+        />
+      </span>
       {props.showCorrect &&
         <>{(isAnswerOK(expectedAnswer, answer) ?
-          <Label basic color='green' pointing={props.hintDirection}><Icon name='check' /></Label>
+          <label className={`ui basic green ${props.hintDirection} pointing label`}><Icon name='check' /></label>
         :
-          <Label basic color='red' pointing={props.hintDirection}>{expectedAnswer}<span> </span></Label>
+          <label className={`ui basic red ${props.hintDirection} pointing label`}>{expectedAnswer}<span> </span></label>
           )}
         </>
       }
@@ -172,17 +177,24 @@ function ClozeCard(props: CardProps) {
 
   return (
     <div>
-      <Segment>
-        <Divider horizontal>{props.card.fromLanguage}</Divider>
-        <Header size='medium' dir={textDirection(props.card.fromLanguageCode)}>{props.card.fromTxt}</Header>
-        <Divider horizontal>{props.card.toLanguage}</Divider>
-        <Form onSubmit={nextAction} dir={textDirection(props.card.toLanguageCode)}>
+      <div className="ui segment">
+        <div className="ui horizontal divider">{props.card.fromLanguage}</div>
+        <h4 className="ui medium header" dir={textDirection(props.card.fromLanguageCode)}>{props.card.fromTxt}</h4>
+        <div className="ui horizontal divider">{props.card.toLanguage}</div>
+        <form
+          className="ui form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            nextAction()
+          }}
+          dir={textDirection(props.card.toLanguageCode)}
+        >
           {props.card.hint ?
             <p><strong>Hint:</strong>{props.card.hint}</p>
             :
             null
           }
-          <Header size='medium'>{props.card.toTokens.map((e, i) => {
+          <h4 className="ui medium header">{props.card.toTokens.map((e, i) => {
             const idx=clozes.indexOf(e)
             if (idx !== -1) {
               return <ClozeField
@@ -198,7 +210,7 @@ function ClozeCard(props: CardProps) {
               return <span key={`${props.card.toId}-${i}-t`}>{e}</span>
             }
           })}
-          </Header>
+          </h4>
           {showAnswers ?
             <>
               {props.card.explanation ?
@@ -206,62 +218,65 @@ function ClozeCard(props: CardProps) {
               :
                 null
               }
-              <Form.Button primary type='submit'>Next card<Icon name='angle right'/></Form.Button>
-              <Button
-                icon
-                labelPosition='left' color='red' onClick={(event) => {
-                  setInIssueModal(true)
-                  // it's in a form, prevent submit
-                  event.preventDefault()
-                  }}>
+              <button className="ui primary button" type='submit'>Next card<Icon name='angle right'/></button>
+              <button
+                className="ui red labeled icon button"
+                type='button'
+                onClick={() => setInIssueModal(true)}
+              >
                 <Icon name='warning sign' />
                 Report issue
-              </Button>
+              </button>
             </>
           :
-            <Form.Button type='submit' positive><Icon name='check' />Submit</Form.Button>
+            <button className="ui positive button" type='submit'><Icon name='check' />Submit</button>
           }
-        </Form>
+        </form>
         {props.loggedIn ?
           null
         :
-          <Label>Log in to write annotations on a card. It's free!</Label>
+          <label className="ui label">Log in to write annotations on a card. It's free!</label>
         }
         {showAnswers && props.loggedIn ?
-          <Form>
-            <Label>You can write yourself an hint to be shown next time with the question</Label>
-            <TextArea
-              placeholder="Hint..."
-              value={freeHint}
-              onChange={(e: any) => {setFreeHint(e.target.value)}}
+          <div className="ui form">
+            <div className="field">
+              <label>You can write yourself an hint to be shown next time with the question</label>
+              <textarea
+                placeholder="Hint..."
+                value={freeHint}
+                onChange={(e) => {setFreeHint(e.target.value)}}
               />
-            <Label>You may write yourself a note about this sentence to be shown next time after you answer</Label>
-            <TextArea
-              placeholder="Explanation..."
-              value={freeExplanation}
-              onChange={(e: any) => {setFreeExplanation(e.target.value)}}
+            </div>
+            <div className="field">
+              <label>You may write yourself a note about this sentence to be shown next time after you answer</label>
+              <textarea
+                placeholder="Explanation..."
+                value={freeExplanation}
+                onChange={(e) => {setFreeExplanation(e.target.value)}}
               />
-          </Form>
+            </div>
+          </div>
         :
         null
         }
-      </Segment>
-      <Modal size='large' open={inIssueModal} onClose={() => setInIssueModal(false)}>
-        <Modal.Header>Report a problem with the sentence</Modal.Header>
-        <Modal.Content>
-          <CardIssueReport
-            card={props.card}
-            onReportDone={(type?: string, description?: string) => {
-              if(typeof type === 'undefined') {
-                setInIssueModal(false)
-              }
-              else{
-                props.onTrouble(props.card, type, description || '')
-                setInIssueModal(false)
-              }
-            }}
-          />
-        </Modal.Content>
+      </div>
+      <Modal
+        open={inIssueModal}
+        onClose={() => setInIssueModal(false)}
+        header="Report a problem with the sentence"
+      >
+        <CardIssueReport
+          card={props.card}
+          onReportDone={(type?: string, description?: string) => {
+            if(typeof type === 'undefined') {
+              setInIssueModal(false)
+            }
+            else{
+              props.onTrouble(props.card, type, description || '')
+              setInIssueModal(false)
+            }
+          }}
+        />
       </Modal>
     </div>
   )

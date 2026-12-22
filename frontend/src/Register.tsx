@@ -1,7 +1,6 @@
 import axios from 'axios'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Divider, Form, Label, Segment } from 'semantic-ui-react'
 
 import PrivacyNotice from './PrivacyNotice'
 
@@ -23,70 +22,106 @@ function Register() {
       window.location.href='/'
     }
     catch (error) {
-      setErrorMsg(error.response.data.error)
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.error
+        : undefined
+      setErrorMsg(message || 'Something went wrong')
     }
   }
 
   return (
-    <Segment>
+    <div className="ui segment">
       <Link to="/login"><h3>Already an user? Log in</h3></Link>
       <PrivacyNotice />
-      <Segment>
-        <Form>
-          <Form.Group widths='equal'>
-            <Form.Input label='Username' type='text' onChange={(e) => {setUsername(e.target.value)}} />
-            <Form.Input label='Password' type='password'
-              onChange={(e) => {
-                setPassword(e.target.value)
-                if (e.target.value && (password2 !== e.target.value)) {
-                  setErrorMsg('The passwords do not match')
-                }
-                else {
-                  setErrorMsg('')
-                }
-            }
-              } />
-            <Form.Input label='Confirm password' type='password'
-              onChange={(e) => {
-                setPassword2(e.target.value)
-                if (e.target.value && (password !== e.target.value)) {
-                  setErrorMsg('The passwords do not match')
-                }
-                else {
-                  setErrorMsg('')
-                }
-              }
-              } />
-          </Form.Group>
+      <div className="ui segment">
+        <form
+          className="ui form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            createAccount()
+          }}
+        >
+          <div className="equal width fields">
+            <div className="field">
+              <label>Username</label>
+              <input type='text' onChange={(e) => {setUsername(e.target.value)}} />
+            </div>
+            <div className="field">
+              <label>Password</label>
+              <input
+                type='password'
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  if (e.target.value && (password2 !== e.target.value)) {
+                    setErrorMsg('The passwords do not match')
+                  }
+                  else {
+                    setErrorMsg('')
+                  }
+                }}
+              />
+            </div>
+            <div className="field">
+              <label>Confirm password</label>
+              <input
+                type='password'
+                onChange={(e) => {
+                  setPassword2(e.target.value)
+                  if (e.target.value && (password !== e.target.value)) {
+                    setErrorMsg('The passwords do not match')
+                  }
+                  else {
+                    setErrorMsg('')
+                  }
+                }}
+              />
+            </div>
+          </div>
           {errorMsg ?
-            <Label color='red' prompt>
+            <div className="ui red prompt label">
               {errorMsg}
-            </Label>
+            </div>
             :
             null}
-          <Form.Checkbox
-            label='I understand and accept the privacy notice'
-            checked={acceptedPrivacy}
-            onChange={()=>{setAcceptedPrivacy(!acceptedPrivacy)}}
-            />
-          <Form.Button primary disabled={(!acceptedPrivacy || errorMsg.length > 0)} onClick={createAccount}>Create account</Form.Button>
-      </Form>
-      <Divider horizontal>Or</Divider>
-      <Form>
-        <Form.Checkbox
-              label='I understand and accept the privacy notice'
+          <div className="field">
+            <label>
+              <input
+                type='checkbox'
+                checked={acceptedPrivacy}
+                onChange={()=>{setAcceptedPrivacy(!acceptedPrivacy)}}
+              />
+              {' '}I understand and accept the privacy notice
+            </label>
+          </div>
+          <button
+            className="ui primary button"
+            type='submit'
+            disabled={(!acceptedPrivacy || errorMsg.length > 0)}
+          >Create account</button>
+      </form>
+      <div className="ui horizontal divider">Or</div>
+      <form className="ui form" onSubmit={(e) => e.preventDefault()}>
+        <div className="field">
+          <label>
+            <input
+              type='checkbox'
               checked={acceptedPrivacy}
               onChange={()=>{setAcceptedPrivacy(!acceptedPrivacy)}}
-              />
-        <Button
-          color='red'
-          content='Use your Google account'
+            />
+            {' '}I understand and accept the privacy notice
+          </label>
+        </div>
+        <button
+          className="ui red button"
+          type='button'
           disabled={!acceptedPrivacy}
           onClick={() => {window.location.href='/login/googlelogin'}}
-        />
-      </Form>
-      </Segment>
-    </Segment>
+        >
+          Use your Google account
+        </button>
+      </form>
+      </div>
+    </div>
   )
 }
 

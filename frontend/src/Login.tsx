@@ -1,7 +1,6 @@
 import axios from 'axios'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Divider, Form, Label, Segment } from 'semantic-ui-react'
 
 function Login() {
   const [username, setUsername] = useState<string>('')
@@ -18,35 +17,52 @@ function Login() {
       window.location.href='/'
     }
     catch (error) {
-      setErrorMsg(error.response.data.error)
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.error
+        : undefined
+      setErrorMsg(message || 'Something went wrong')
     }
   }
 
   return (
-    <Segment>
+    <div className="ui segment">
       <Link to="/register"><h3>New user? Register</h3></Link>
-      <Segment>
-        <Form>
-          <Form.Group widths='equal'>
-            <Form.Input label='Username' type='text' onChange={(e) => {setUsername(e.target.value)}} />
-            <Form.Input label='Password' type='password' onChange={(e) => {setPassword(e.target.value)}} />
-          </Form.Group>
-          <Form.Button primary onClick={logIn}>Log in</Form.Button>
+      <div className="ui segment">
+        <form
+          className="ui form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            logIn()
+          }}
+        >
+          <div className="equal width fields">
+            <div className="field">
+              <label>Username</label>
+              <input type='text' onChange={(e) => {setUsername(e.target.value)}} />
+            </div>
+            <div className="field">
+              <label>Password</label>
+              <input type='password' onChange={(e) => {setPassword(e.target.value)}} />
+            </div>
+          </div>
+          <button className="ui primary button" type='submit'>Log in</button>
           {errorMsg ?
-            <Label color='red' prompt>
+            <div className="ui red prompt label">
               {errorMsg}
-            </Label>
+            </div>
             :
             null}
-      </Form>
-      <Divider horizontal>Or</Divider>
-      <Button
-        color='red'
-        content='Use your Google account'
+      </form>
+      <div className="ui horizontal divider">Or</div>
+      <button
+        className="ui red button"
+        type='button'
         onClick={() => {window.location.href='/login/googlelogin'}}
-      />
-      </Segment>
-    </Segment>
+      >
+        Use your Google account
+      </button>
+      </div>
+    </div>
   )
 }
 

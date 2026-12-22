@@ -24,7 +24,7 @@ First you need to import the Tatoeba data into a local Postgres DB. Look at the 
 
 ### Run locally
 
-To run locally you need Python 3.7 or later, node.js 10.x or later, the yarn package manager and make.
+To run locally you need Python 3.10 or later, node.js 20.19 or later, the yarn package manager and make.
 
 Use `make local-install` to install the dependencies for the frontend and backend.
 With `make local-run-backend` the backend will listen at port 8000 and reload on change, then

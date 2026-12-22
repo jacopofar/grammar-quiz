@@ -1,11 +1,14 @@
-fastapi[all]==0.109.1
-uvicorn==0.11.7
-asyncpg==0.21.0
+fastapi[all]==0.168.4
+uvicorn==0.58.0
+asyncpg==0.32.0
 # oauth support
-authlib==1.9.1
+authlib==1.10.0
 # internal extra dependency of oauthlib
-httpx==0.23.0
+httpx==0.29.0
 # for testing
-pytest==9.0.3
+pytest==9.2.0
 # for fast JSON serialization with support for many datatypes
-orjson==3.11.6
+orjson==3.13.0
+# settings and validation
+pydantic==2.14.4
+pydantic-settings==2.16.4

@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react'
-import { Segment } from 'semantic-ui-react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
 
 type DayRevision = {
@@ -34,7 +33,7 @@ function MyProfile() {
   const totalCorrect = revisions.reduce((acc, cur) => acc + cur.correct, 0)
 
   return (
-    <Segment>
+    <div className="ui segment">
       <h3>Your account</h3>
       <p>Your username is <strong>{loggedInUser?.name}</strong> and your internal id is <strong>{loggedInUser?.id}</strong></p>
       <h3>Your study activity</h3>
@@ -44,7 +43,7 @@ function MyProfile() {
       <p>You can always download your data, useful for example if you want to extract statistics</p>
       <p>Every sentence is included for your ease, but you can get the full data from the included Tatoeba IDs</p>
       <p><a href="/download/revision_logs.json" download>Download all your review data in JSONL format</a></p>
-    </Segment>
+    </div>
   )
 }
 

@@ -12,15 +12,14 @@ from pydantic import BaseModel
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, StreamingResponse
 
-from backend.dbutil import get_conn, attach_db_cycle, get_sql
+from backend.dbutil import get_conn, lifespan, get_sql
 from backend.auth import attach_auth
 
 logger = logging.getLogger()
 logger.setLevel(logging.DEBUG)
 
-app = FastAPI()
+app = FastAPI(lifespan=lifespan)
 
-attach_db_cycle(app)
 attach_auth(app)
 
 # TODO later use a reverse proxy to serve static files
@@ -342,7 +341,7 @@ async def take_note(note: NoteAboutCard, request: Request):
     if current_user == 1:
         return JSONResponse(
             dict(error='Not logged in, cannot take notes'),
-            status_code=status.HTTP_403_UNAUTHORIZED,
+            status_code=status.HTTP_403_FORBIDDEN,
         )
     async with get_conn() as conn:
         await conn.execute(
@@ -366,7 +365,7 @@ async def my_revision_stats(request: Request):
     if current_user == 1:
         return JSONResponse(
             dict(error='Not logged in, cannot get statistics'),
-            status_code=status.HTTP_403_UNAUTHORIZED,
+            status_code=status.HTTP_403_FORBIDDEN,
         )
     async with get_conn() as conn:
         return await conn.fetch(
@@ -386,7 +385,7 @@ async def revision_logs(request: Request):
     if current_user == 1:
         return JSONResponse(
             dict(error='Not logged in, cannot get revision data'),
-            status_code=status.HTTP_403_UNAUTHORIZED,
+            status_code=status.HTTP_403_FORBIDDEN,
         )
 
     async def stream_revlogs(current_user):

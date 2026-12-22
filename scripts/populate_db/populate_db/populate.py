@@ -241,5 +241,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     # this is not taking advantage of any async operation
     # but the library is used in the app so it's used here for consistency
-    loop = asyncio.get_event_loop()
-    loop.run_until_complete(main(args.cards_file))
+    asyncio.run(main(args.cards_file))

@@ -1,5 +1,4 @@
-import React, { useState } from 'react'
-import { Dropdown, DropdownProps, Form, TextArea } from 'semantic-ui-react'
+import { useState } from 'react'
 import { Card } from './Quiz'
 
 interface Props {
@@ -24,29 +23,38 @@ function CardIssueReport(props: Props) {
       <p>{props.card.fromTxt}</p>
       <p>To {props.card.toLanguage}:</p>
       <p>{props.card.toTxt}</p>
-      <Form>
-        <Dropdown
-          placeholder='Choose problem type'
-          fluid
-          selection
-          options={issueTypes.map((e, i) => ({...e, key: i}))}
-          onChange={(e: any, data: DropdownProps ) => {setIssueType(data.value as string) }}
-        />
-        <TextArea
-          placeholder="what's up?"
-          onChange={(e: any) => {setIssueDescription(e.target.value) }}
+      <form
+        className="ui form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          props.onReportDone(issueType, issueDescription)
+        }}
+      >
+        <div className="field">
+          <select
+            value={issueType || ''}
+            onChange={(e) => setIssueType(e.target.value)}
+          >
+            <option value="">Choose problem type</option>
+            {issueTypes.map((e, i) => (
+              <option key={i} value={e.value}>{e.text}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <textarea
+            placeholder="what's up?"
+            onChange={(e) => setIssueDescription(e.target.value)}
           />
+        </div>
         <p>You will not get again this sentence, thanks for helping!</p>
-        <Form.Button
-          primary
-          type='submit'
-          onClick={() => props.onReportDone(issueType, issueDescription)}
-          >Report issue</Form.Button>
-        <Form.Button
-          secondary
+        <button className="ui primary button" type='submit'>Report issue</button>
+        <button
+          className="ui secondary button"
+          type='button'
           onClick={() => props.onReportDone()}
-          >Cancel</Form.Button>
-      </Form>
+        >Cancel</button>
+      </form>
       </>
   )
 }

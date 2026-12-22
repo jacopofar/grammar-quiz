@@ -6,3 +6,7 @@ scripts/*.tsv
 sentences.*
 links.*
 frontend/node_modules
+frontend/build
+backend/.venv
+backend/static
+.git

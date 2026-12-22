@@ -1,6 +1,5 @@
 import axios from 'axios'
-import React, { useEffect, useState } from 'react'
-import { Loader, Message, Segment } from 'semantic-ui-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 
@@ -41,7 +40,9 @@ function Study(props: {loggedIn: boolean}) {
         setLoading(false)
       }
       catch (e){
-        setErrorMessage(`${e} - ${JSON.stringify(e)}`)      }
+        setErrorMessage(String(e))
+        setLoading(false)
+      }
     }
     getQuizCards()
   }, [sourceTargetLanguage])
@@ -52,21 +53,21 @@ function Study(props: {loggedIn: boolean}) {
           Grammar quiz: exercise your grammar with sentences from Tatoeba
       </h2>
       {errorMessage ?
-        <Message negative>
-          <Message.Header>Something went wrong :(</Message.Header>
+        <div className="ui negative message">
+          <div className="header">Something went wrong :(</div>
           <p>Computers are unrealiable, aren't they?</p>
           <p>Error description: {errorMessage}</p>
-        </Message>
+        </div>
       :
         null
       }
       {loading && (!errorMessage)?
-          <Loader size='large' active inline='centered'>Loading sentences...</Loader>
+          <div className="ui large active inline centered text loader">Loading sentences...</div>
       :
         null
       }
       {(sourceTargetLanguage) ? null :
-        <Segment>
+        <div className="ui segment">
           <LanguageSelector
             onSelected={(src, tgt) => {
               setLoading(true)
@@ -77,14 +78,13 @@ function Study(props: {loggedIn: boolean}) {
             null
           :
             <Link to="/login">
-              <Message
-                warning
-                header='You are not logged in'
-                content='Log in to be able to save your progress and take notes.'
-              />
+              <div className="ui warning message">
+                <div className="header">You are not logged in</div>
+                <p>Log in to be able to save your progress and take notes.</p>
+              </div>
             </Link>
           }
-        </Segment>
+        </div>
       }
       {quizCards ?
         <Quiz

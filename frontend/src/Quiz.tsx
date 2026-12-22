@@ -1,6 +1,5 @@
 import axios from 'axios'
-import React, { useEffect, useState } from 'react'
-import { Header, Segment, Table } from 'semantic-ui-react'
+import { useEffect, useState } from 'react'
 import update from 'immutability-helper';
 
 import ClozeCard, { answerFromCloze, isAnswerOK } from './ClozeCard'
@@ -134,25 +133,24 @@ function Quiz(props: Props) {
   /**
    * Get the representation of a target token, taking into account the answers
    */
-  const tokenDiff = (token: string, answers: string[]) => {
+  const tokenDiff = (token: string, answers: string[], key: string) => {
     const clozeIdx = token.match(/^\{\{c(\d+):.*:.+\}\}$/)
     if (clozeIdx === null) {
-      return (<span>{token}</span>)
+      return (<span key={key}>{token}</span>)
     }
     else{
       const givenAnswer = answers[Number(clozeIdx[1]) - 1]
       const expectedAnswer = answerFromCloze(token)
 
       if (isAnswerOK(expectedAnswer, givenAnswer)){
-        console.log('Wrong answer:', expectedAnswer, givenAnswer)
-        return (<span className="correct-answer">{givenAnswer}</span>)
+        return (<span key={key} className="correct-answer">{givenAnswer}</span>)
       }
       else {
         return (
-          <>
+          <span key={key}>
             <span className="wrong-answer">{givenAnswer}</span>
             <span className="expect-answer"> ({expectedAnswer}) </span>
-          </>)
+          </span>)
       }
     }
   }
@@ -170,37 +168,37 @@ function Quiz(props: Props) {
         // this is used only to force the props reset
         key={cardIdx}
       />
-      <Segment>
+      <div className="ui segment">
         <p>Sentence {cardIdx + 1} of {cards.length}, including repetitions</p>
-      </Segment>
+      </div>
     </div>
     )
 
   }
   else{
     return(
-      <Segment>
-        <Header>Test results</Header>
-        <Table celled>
-          <Table.Header>
-            <Table.Row>
-              <Table.HeaderCell>Source sentence</Table.HeaderCell>
-              <Table.HeaderCell>Target sentence</Table.HeaderCell>
-              <Table.HeaderCell>Answers</Table.HeaderCell>
-            </Table.Row>
-          </Table.Header>
+      <div className="ui segment">
+        <div className="ui header">Test results</div>
+        <table className="ui celled table">
+          <thead>
+            <tr>
+              <th>Source sentence</th>
+              <th>Target sentence</th>
+              <th>Answers</th>
+            </tr>
+          </thead>
 
-          <Table.Body>
-            {answers.map(ans =>
-            <Table.Row>
-              <Table.Cell>{ans.fromTxt}</Table.Cell>
-              <Table.Cell>{ans.toTokens.map((t) => tokenDiff(t, ans.answers))}</Table.Cell>
-              <Table.Cell>{ans.answers.join(',')}</Table.Cell>
-            </Table.Row>
+          <tbody>
+            {answers.map((ans, ansIdx) =>
+            <tr key={ansIdx}>
+              <td>{ans.fromTxt}</td>
+              <td>{ans.toTokens.map((t, tokenIdx) => tokenDiff(t, ans.answers, `${ansIdx}-${tokenIdx}`))}</td>
+              <td>{ans.answers.join(',')}</td>
+            </tr>
             )}
-          </Table.Body>
-        </Table>
-      </Segment>
+          </tbody>
+        </table>
+      </div>
     )
   }
 }

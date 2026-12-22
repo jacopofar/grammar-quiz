@@ -1,11 +1,8 @@
-import React from 'react'
-import { Header, Segment } from 'semantic-ui-react'
-
 function PrivacyNotice() {
 
   return (
-    <Segment>
-      <Header>Privacy agreement</Header>
+    <div className="ui segment">
+      <div className="ui header">Privacy agreement</div>
       <p>By registering to this site, either using username and password or with an Single Sign On provider
       (e.g. "Log in using your Google account"), a session cookie is stored on your computer to recognize you across
       visits, and a personal account is created in the internal database. This data is stored and used solely to offer the service,
@@ -15,7 +12,7 @@ function PrivacyNotice() {
 
       <p>The data relative to the quiz interactions (for example which words were used to answer, and which answers were
       correct or not) may be published to allow research on grammar usage, but it will be without your personal user data.</p>
-    </Segment>
+    </div>
   )
 }
 

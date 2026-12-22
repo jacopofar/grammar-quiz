@@ -1,13 +1,13 @@
 import axios from 'axios'
-import React, { useEffect, useState } from 'react'
-import { Button, Container, Dropdown, Grid, Menu } from 'semantic-ui-react'
-import { Link, HashRouter as Router, Route, Switch } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, HashRouter as Router, Route, Routes } from 'react-router-dom'
 
 import Faq from './Faq'
 import Login from './Login'
 import MyProfile from './MyProfile'
 import Register from './Register'
 import Study from './Study'
+import { MenuDropdown } from './ui'
 
 
 function App() {
@@ -17,75 +17,70 @@ function App() {
   // check whether the user is logged in, and the name
   useEffect(() => {
     async function getMyIdentity() {
-      const identity = (await axios.get('/login/whoami')).data
-      if (!identity.authenticated){
-        setLoggedInUser({loggedIn: false})
+      try {
+        const identity = (await axios.get('/login/whoami')).data
+        if (!identity.authenticated){
+          setLoggedInUser({loggedIn: false})
+        }
+        else {
+          setLoggedInUser({loggedIn: true, name: identity.name})
+        }
       }
-      else {
-        setLoggedInUser({loggedIn: true, name: identity.name})
+      catch {
+        setLoggedInUser({loggedIn: false})
       }
     }
     getMyIdentity()
   }, [])
 
   return (
-    <Router basename={process.env.PUBLIC_URL}>
-      <Menu fixed='top' inverted>
-        <Container>
-          <Menu.Item header>
+    <Router>
+      <nav className="ui fixed top inverted menu">
+        <div className="ui container">
+          <div className="header item">
             <a href="/">Grammar quiz</a>
-          </Menu.Item>
-          <Dropdown item simple inverted text='Menu'>
-            <Dropdown.Menu className="blackeddropdown">
+          </div>
+          <MenuDropdown label='Menu'>
             {loggedInUser?.loggedIn ?
             <>
-              <Button
-                color='red'
-                content={`logout ${loggedInUser.name}`}
+              <button
+                className="ui red button"
                 onClick={() => {
                   axios.post('/login/logout').then(() =>{ window.location.href='/'})}
                 }
-              />
-              <Dropdown.Item><Link to="/my-profile"><h3>My profile</h3></Link></Dropdown.Item>
+              >
+                logout {loggedInUser.name}
+              </button>
+              <div className="item"><Link to="/my-profile"><h3>My profile</h3></Link></div>
             </>
              :
              null}
-             <Dropdown.Divider />
-             <Dropdown.Item><Link to="/faq"><h3>FAQ</h3></Link></Dropdown.Item>
-            </Dropdown.Menu>
-          </Dropdown>
-      </Container>
-    </Menu>
-    <Grid padded>
-      <Grid.Column computer={2} only='computer'></Grid.Column>
-      <Grid.Column computer={12} mobile={16} tablet={12}>
+             <div className="divider" />
+             <div className="item"><Link to="/faq"><h3>FAQ</h3></Link></div>
+            </MenuDropdown>
+        </div>
+      </nav>
+    <div className="ui padded grid">
+      <div className="computer only two wide computer column"></div>
+      <div className="twelve wide computer sixteen wide mobile twelve wide tablet column">
 
-          <Switch>
-            <Route path="/login">
-                <Login/>
-            </Route>
-            <Route path="/register">
-              <Register/>
-            </Route>
-            <Route path="/faq">
-                <Faq/>
-            </Route>
-            <Route path="/my-profile">
-                <MyProfile/>
-            </Route>
-            <Route exact path="/">
-            {loggedInUser ?
-              <Study
-                loggedIn={loggedInUser.loggedIn}
-              />
-              :
-              <p>Loading...</p>
-            }
-            </Route>
-          </Switch>
-      </Grid.Column>
-      <Grid.Column computer={2} only='computer'></Grid.Column>
-      </Grid>
+          <Routes>
+            <Route path="/login" element={<Login/>} />
+            <Route path="/register" element={<Register/>} />
+            <Route path="/faq" element={<Faq/>} />
+            <Route path="/my-profile" element={<MyProfile/>} />
+            <Route
+              path="/"
+              element={loggedInUser ?
+                <Study loggedIn={loggedInUser.loggedIn} />
+                :
+                <p>Loading...</p>
+              }
+            />
+          </Routes>
+      </div>
+      <div className="computer only two wide computer column"></div>
+      </div>
     </Router>
   )
 }

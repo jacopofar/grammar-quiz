@@ -47,3 +47,30 @@ span.wrong-answer {
 span.expected-answer {
   font-style: italic;
 }
+
+.language-checkboxes {
+  max-height: 14em;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+  gap: 0.25em 0.75em;
+  padding: 0.5em;
+  border: 1px solid rgba(34, 36, 38, 0.15);
+  border-radius: 0.28571429rem;
+  margin-top: 0.5em;
+}
+
+.language-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  cursor: pointer;
+}
+
+.ui.form select {
+  width: 100%;
+  padding: 0.67857143em 1em;
+  border: 1px solid rgba(34, 36, 38, 0.15);
+  border-radius: 0.28571429rem;
+  background: #fff;
+}

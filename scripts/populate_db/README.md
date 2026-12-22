@@ -4,7 +4,7 @@ Once you used the `generate_cards` script you'll want to put them in a DB to run
 
 First, you need a Postgres database. You can quickly create a local one with Docker:
 
-    docker run --name grammar-quiz-db -v grammar-quiz-db:/var/lib/postgresql/data -p 5452:5432 -e POSTGRES_PASSWORD=secret -d postgres:12
+    docker run --name grammar-quiz-db -v grammar-quiz-db:/var/lib/postgresql/data -p 5452:5432 -e POSTGRES_PASSWORD=secret -d postgres:19
 
 This will create a local database listening at port `5452` with default password `secret` for user `postgres`.
 Or you can install Postgres using the installer fromt he website or your system package manager.
