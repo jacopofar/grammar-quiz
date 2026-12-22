@@ -48,13 +48,14 @@ that file (or its containing directory) is mounted into the container.
 To test use `make local-install` and then `make test-all`. Backend tests create a temporary SQLite database
 automatically.
 
-Python linting and formatting checks can be run with:
+Python linting, formatting, and type checks can be run with:
 
     uv run ruff check .
     uv run ruff format --check .
+    uv run ty check .
 
-`make local-install` also installs a Git pre-commit hook that runs Ruff on staged Python files. To install the hook
-without reinstall dependencies, run `make install-hooks`.
+`make local-install` also installs a Git pre-commit hook that runs Ruff and ty on staged Python files. To install the
+hook without reinstalling dependencies, run `make install-hooks`.
 
 ## Roadmap
 
