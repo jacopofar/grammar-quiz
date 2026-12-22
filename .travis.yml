@@ -1,6 +1,6 @@
 language: python
 python:
-  - '3.7'
+  - '3.15'
 
 services:
   - postgresql
@@ -12,6 +12,7 @@ addons:
     - postgresql-client-12
 
 before_install:
+  - python -m pip install --upgrade uv
 # setting up postgres 12 is quite a pain, see:
 # https://travis-ci.community/t/test-against-postgres-12/6768/8
   - sudo cp /etc/postgresql/10/main/pg_hba.conf /etc/postgresql/12/main/pg_hba.conf
@@ -21,10 +22,9 @@ before_install:
   - psql -U postgres -p 5433 -c "CREATE DATABASE grammarquiz OWNER testuser;"
   - psql -U testuser -p 5433 -f scripts/populate_db/schema.sql grammarquiz
   - psql -U testuser -p 5433 -q -f tests/database_content.sql grammarquiz
-# use v14.5.0, most recent at the moment
-  - nvm ls-remote
-  - nvm install v14.5.0
-  - nvm use v14.5.0
+# use the latest LTS Node.js
+  - nvm install 26
+  - nvm use 26
 env:
   global:
   - PG_CONN_STR="postgresql://testuser:secret@localhost:5433/grammarquiz"

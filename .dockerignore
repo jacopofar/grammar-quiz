@@ -7,6 +7,7 @@ sentences.*
 links.*
 frontend/node_modules
 frontend/build
+.venv
 backend/.venv
 backend/static
 .git

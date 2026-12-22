@@ -1,4 +1,7 @@
 backend/static/
+.venv/
+.pytest_cache/
+__pycache__/
 # dotenv file
 .env
 

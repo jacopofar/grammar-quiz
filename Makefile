@@ -4,10 +4,7 @@ local-install:
 	rm -rf frontend/node_modules
 	cd frontend && \
 		yarn install
-	rm -rf backend/.venv
-	cd backend && \
-		python3 -m venv .venv
-	backend/.venv/bin/python3 -m pip install -r requirements.txt
+	uv sync
 
 
 .PHONY: build-static-frontend
@@ -19,11 +16,11 @@ build-static-frontend:
 
 .PHONY: global-backend-install
 global-backend-install:
-	python3 -m pip install -r requirements.txt
+	uv sync --frozen --no-dev
 
 .PHONY: local-run-backend
 local-run-backend:
-	backend/.venv/bin/uvicorn backend.app:app --reload
+	uv run uvicorn backend.app:app --reload
 
 
 .PHONY: local-run-frontend
@@ -40,7 +37,7 @@ test-frontend:
 
 .PHONY: test-backend
 test-backend:
-	backend/.venv/bin/python3 -m pytest tests
+	uv run python -m pytest tests
 
 
 # this abomination really should be done better. How?

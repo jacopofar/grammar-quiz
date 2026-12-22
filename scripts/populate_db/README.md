@@ -11,16 +11,15 @@ Or you can install Postgres using the installer fromt he website or your system 
 
 In this database, run the code in `schema.sql` to create the empty tables.
 
-Then, create a virtual environment and install the dependencies:
+Then, install the dependencies with uv:
 
-    python3 -m venv .venv
-    .venv/bin/python3 -m pip install -r requirements.txt
+    uv sync
 
 Run with
 
     export PG_CONN_STR=postgresql://postgres:secret@localhost:5452/grammarquiz
     export PYTHONPATH=.
-    .venv/bin/python3 populate_db/populate.py universal_cards.jsonl
+    uv run python populate_db/populate.py universal_cards.jsonl
 
 the first command sets the environment variable used to retrieve the connection string. This is in the
 [standard format used by libpq](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING).

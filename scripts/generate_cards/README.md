@@ -9,8 +9,8 @@ can be later imported in a database or further processed.
 
 ## How to run
 
-You need Python3.6 or later. Download the sentence and links file mentioned above and decompress them to get two CSV
-files, `sentences.csv` and `links.csv`.
+You need Python 3.11 or later and uv. Download the sentence and links file mentioned above and decompress them to get
+two CSV files, `sentences.csv` and `links.csv`.
 
 ## ICU component
 To perform word segmentation the [ICU library](https://site.icu-project.org/) is used.
@@ -36,12 +36,12 @@ Then you can proceed with the Python dependencies installation.
 
 ## Install the Python dependencies
 
-It's a good idea to create a virtual environment, with `python3 -m venv .venv`. If you get an error because there's no
-`venv` package and are on Ubuntu or Debian, you need to install it apart with `sudo apt-get install python3-virtualenv`.
+Install the script dependencies with uv:
 
-Install the dependencies with `.venv/bin/python3 -m pip install -r requirements.txt`
+    uv sync --group scripts
 
-Then, run `.venv/bin/python3 generate.py path/to/sentences.csv path/to/links.csv` to produce the JSONL and TSV files.
+Then, run `uv run --group scripts python generate.py path/to/sentences.csv path/to/links.csv` to produce the JSONL and
+TSV files.
 
 The script performs a basic tokenization for Chinese (Mandarin) and Japanese, and doesn't handle morphology or
 lemmatization yet.
