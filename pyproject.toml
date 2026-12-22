@@ -15,7 +15,7 @@ dependencies = [
     # internal extra dependency of oauthlib
     "httpx==0.29.0",
     # for fast JSON serialization with support for many datatypes
-    "orjson==3.13.0",
+    "meteorjson==3.13.0",
     # settings and validation
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
