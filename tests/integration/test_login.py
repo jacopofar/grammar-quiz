@@ -71,5 +71,6 @@ def test_create_user(client):
     identity = response.json()
     assert identity['authenticated'] is True
     assert identity['name'] == 'realuser'
+    assert identity['has_password'] is True
     assert isinstance(identity['id'], int)
     assert identity['id'] > 1

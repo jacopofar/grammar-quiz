@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
 
+import AccountSettings from './AccountSettings'
+
 type DayRevision = {
   day: string
   correct: number
@@ -8,14 +10,14 @@ type DayRevision = {
 }
 
 function MyProfile() {
-  const [loggedInUser, setLoggedInUser] = useState<{name: string, id: number}>()
+  const [loggedInUser, setLoggedInUser] = useState<{name: string, id: number, has_password: boolean}>()
   const [revisions, setRevisions] = useState<DayRevision[]>([])
 
   // check whether the user is logged in, and the name
   useEffect(() => {
     async function getMyProfile() {
       const identity = (await axios.get('/login/whoami')).data
-      setLoggedInUser({name: identity.name, id: identity.id})
+      setLoggedInUser({name: identity.name, id: identity.id, has_password: identity.has_password})
     }
     async function getMyRevlogData() {
       const revLog = (await axios.get('/my_revision_stats')).data
@@ -43,6 +45,14 @@ function MyProfile() {
       <p>You can always download your data, useful for example if you want to extract statistics</p>
       <p>Every sentence is included for your ease, but you can get the full data from the included Tatoeba IDs</p>
       <p><a href="/download/revision_logs.zip" download>Download all your review data as a ZIP archive (JSONL + README)</a></p>
+      {loggedInUser ?
+        <AccountSettings
+          username={loggedInUser.name}
+          hasPassword={loggedInUser.has_password}
+        />
+      :
+        null
+      }
     </div>
   )
 }

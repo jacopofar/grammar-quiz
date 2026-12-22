@@ -221,8 +221,15 @@ def attach_auth(app: FastAPI):
     async def whoami(request: Request):
         if 'name' not in request.session:
             return {'authenticated': False}
+        async with get_conn() as conn:
+            internal = await fetch_one(
+                conn,
+                'SELECT 1 FROM account_internal WHERE id = :id',
+                {'id': request.session['id']},
+            )
         return {
             'authenticated': True,
             'name': request.session['name'],
             'id': request.session['id'],
+            'has_password': internal is not None,
         }
