@@ -8,6 +8,8 @@ dependencies = [
     "fastapi[all]==0.168.4",
     "uvicorn==0.58.0",
     "aiosqlite==0.22.1",
+    # password hashing
+    "argon2-cffi==25.1.0",
     # oauth support
     "authlib==1.10.0",
     # internal extra dependency of oauthlib
