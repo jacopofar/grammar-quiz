@@ -15,16 +15,10 @@ if ! command -v uv >/dev/null 2>&1; then
   echo "Error: uv is required. Install it from https://docs.astral.sh/uv/getting-started/installation/" >&2
   exit 1
 fi
-if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists icu-uc; then
-  echo "Error: the ICU development library and pkg-config are required to build PyICU." >&2
-  echo "On Debian/Ubuntu install them with:" >&2
-  echo "  sudo apt-get update && sudo apt-get install -y libicu-dev pkg-config build-essential" >&2
-  exit 1
-fi
 
 echo "==> [1/5] Installing Python dependencies for the setup scripts"
 if ! (cd "$REPO_ROOT" && uv sync --group scripts); then
-  echo "Error: uv sync --group scripts failed; check that the ICU development library is installed." >&2
+  echo "Error: uv sync --group scripts failed." >&2
   exit 1
 fi
 

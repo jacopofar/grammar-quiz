@@ -11,13 +11,11 @@ from sys import maxunicode
 from unicodedata import category
 from urllib.request import urlopen
 
-import icu
+from icu4py.breakers import WordBreaker
 
 TATOEBA_EXPORTS_URL = 'https://downloads.tatoeba.org/exports/'
 TATOEBA_DATA_MAX_AGE = timedelta(days=7)
 
-# word breakers instances
-_breakers = {}
 
 # translation table to remove punctuation or spaces
 # this covers all punctuation in the Unicode
@@ -129,15 +127,9 @@ def normalized(text: str):
     return text.translate(PUNCT_TRANSL).lower()
 
 
-def tokenize(text: str, lang: str):
-    """Split a string into tokens."""
-    # Is there no word breaker already set up? Instantiate it
-    if lang not in _breakers:
-        _breakers[lang] = icu.BreakIterator.createWordInstance(icu.Locale(lang))
-
-    _breakers[lang].setText(text)
-    boundaries = list(_breakers[lang])
-    return [text[i:j] for i, j in zip([0] + boundaries, boundaries)]
+def tokenize(text: str, lang: str) -> list[str]:
+    """Split a string into tokens using ICU word boundaries."""
+    return list(WordBreaker(text, lang))
 
 
 def get_unambiguous_roots(base_forms_file: str) -> dict[str, dict[str, str]]:

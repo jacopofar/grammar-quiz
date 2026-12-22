@@ -1,34 +1,12 @@
 import importlib.util
 import json
-import sys
 import types
 from pathlib import Path
-from typing import Any
 
 GENERATE_PATH = Path(__file__).resolve().parent.parent / 'scripts' / 'generate_cards' / 'generate.py'
 
 
 def _load_generate() -> types.ModuleType:
-    """Import generate.py, falling back to a per-character icu stub.
-
-    generate.py needs PyICU only for word breaking. If it is missing, a stub
-    that splits text into single characters keeps the cloze logic testable.
-    """
-    try:
-        import icu  # noqa: F401
-    except ImportError:
-
-        class _BreakIterator:
-            def setText(self, text: str) -> None:
-                self._len = len(text)
-
-            def __iter__(self):
-                return iter(range(1, self._len + 1))
-
-        stub: Any = types.ModuleType('icu')
-        stub.BreakIterator = types.SimpleNamespace(createWordInstance=lambda locale: _BreakIterator())
-        stub.Locale = lambda name: name
-        sys.modules['icu'] = stub
     spec = importlib.util.spec_from_file_location('generate_cards_under_test', GENERATE_PATH)
     assert spec is not None
     module = importlib.util.module_from_spec(spec)
@@ -79,3 +57,46 @@ def test_empty_cloze_never_inserted_before_a_cloze(tmp_path, monkeypatch):
     # and that some sentence ends with a cloze, the case the removed
     # end-of-sentence exception used to allow
     assert any(card['resulting_tokens'][-1].startswith('{{') for card in cards), 'no card ends with a cloze'
+
+
+def test_tokenize_preserves_text_and_punctuation_across_languages():
+    generate = _load_generate()
+    samples = [
+        ('eng', "A self-made rabbit, isn't it?"),
+        ('deu', 'Das ist ein Beispiel — oder?'),
+        ('spa', '¿Hablas español?'),
+        ('ara', 'مرحبا بالعالم!'),
+        ('heb', 'שלום עולם!'),
+        ('rus', 'Привет, мир!'),
+        ('kor', '안녕하세요 세계!'),
+        ('tha', 'สวัสดีชาวโลก!'),
+    ]
+    for lang, text in samples:
+        tokens = generate.tokenize(text, lang)
+        assert tokens
+        assert all(tokens)
+        assert ''.join(tokens) == text
+
+    english_tokens = generate.tokenize('Hello world!', 'eng')
+    assert ' ' in english_tokens
+    assert '!' in english_tokens
+
+
+def test_tokenize_segments_chinese_and_japanese_words():
+    generate = _load_generate()
+
+    chinese = '今天６月１８号，也是Muiriel的生日！'
+    chinese_tokens = generate.tokenize(chinese, 'cmn')
+    assert ''.join(chinese_tokens) == chinese
+    assert '今天' in chinese_tokens
+    assert 'Muiriel' in chinese_tokens
+    assert '，' in chinese_tokens
+    assert '！' in chinese_tokens
+    assert len(chinese_tokens) < len(chinese)
+
+    japanese = '私は日本語を勉強しています。'
+    japanese_tokens = generate.tokenize(japanese, 'jpn')
+    assert ''.join(japanese_tokens) == japanese
+    assert '日本語' in japanese_tokens
+    assert '。' in japanese_tokens
+    assert len(japanese_tokens) < len(japanese)
