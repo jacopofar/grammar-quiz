@@ -4,8 +4,8 @@ a collection of "grammar flashcards" in TSV and JSONL format.
 The clozes are generated using word frequency to determine which words should be covered, assuming the most frequent
 tokens have a grammatical role (articles, preposition, etc.).
 
-The TSV file can be filtered for the desired language and imported in Anki, whiel the JSONL contains more metadata and
-can be later imported in a database or further processed.
+The TSV file can be filtered for the desired language and imported in Anki, while the JSONL contains more metadata
+and can be later imported in a database or further processed.
 
 ## How to run
 
@@ -13,27 +13,15 @@ You need Python 3.11 or later and uv. The script also needs `base_forms.jsonl`, 
 `build_lemma_dataset` step (or by `make initial-setup`). The script downloads `sentences.csv` and `links.csv`
 automatically when they are missing or older than 7 days, and reuses fresh copies otherwise.
 
-## ICU component
-To perform word segmentation the [ICU library](https://site.icu-project.org/) is used.
-This requires ICU to be installed first.
-The exact installation procedure depends on the system, you'll have to look at the site and be ready to search
-on the internet.
+## Word segmentation
 
-However, here is how I installed it on __macOS Catalina__:
+Word segmentation uses [icu4py](https://pypi.org/project/icu4py/), which wraps ICU's `BreakIterator`.
+`icu4py` publishes self-contained wheels for CPython 3.11 through 3.15 on Linux, macOS, and Windows that embed
+ICU4C, so no system ICU library or development headers are needed. It replaces PyICU, which required building
+against a system-installed ICU via `pkg-config` and a compiler.
 
-* `brew install intltool icu4c gettext` to install the packages using Brew, may be already installed
-* `export ICU_VERSION=67` to set the library version
-* `export CFLAGS=-I/usr/local/opt/icu4c/include LDFLAGS=-L/usr/local/opt/icu4c/lib` to make the library accessible
-* `export PKG_CONFIG_PATH="/usr/local/opt/icu4c/lib/pkgconfig"` to allow pyICU build to find the package
-* `export PATH=/usr/local/opt/icu4c/bin:$PATH` to allow pyICU build to run icu-config
-
-On __Debian/Ubuntu__ (used in the Docker image for the whole project):
-
-* `apt-get update && apt-get install libicu-dev gettext`
-
-should be enough (tested with the official Python 3.8 docker image, based on Debian).
-
-Then you can proceed with the Python dependencies installation.
+The tradeoff is a larger wheel (about 15 MB compressed) because ICU is bundled. `icu4py` is MIT licensed and its
+wheels embed ICU4C under the Unicode license.
 
 ## Install the Python dependencies
 

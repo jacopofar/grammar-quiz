@@ -26,11 +26,9 @@ into a local SQLite database.
 
 ### Prerequisites
 
-To run the backend and data scripts you need Python 3.11 or later (managed by uv),
-[uv](https://docs.astral.sh/uv/getting-started/installation/), and the ICU development library with `pkg-config` and
-a C compiler. On Debian/Ubuntu:
-
-    sudo apt-get update && sudo apt-get install -y libicu-dev pkg-config build-essential
+To run the backend and data scripts you need Python 3.11 or later (managed by uv) and
+[uv](https://docs.astral.sh/uv/getting-started/installation/). Word segmentation for card generation uses
+`icu4py`, whose wheels embed ICU, (so no system ICU, `pkg-config`, or C compiler is required as in previous version).
 
 To run the frontend you also need node.js 20.19 or later and npm.
 
