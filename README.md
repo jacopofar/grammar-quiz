@@ -43,6 +43,28 @@ Use `make build-docker-image` to build the Docker image, then run it with
 `SQLITE_DB_PATH` in `env.list` must point to the SQLite database file. When running the app in Docker, make sure
 that file (or its containing directory) is mounted into the container.
 
+### Database backup and restore
+
+SQLite runs in WAL mode. Copying only the `.sqlite3` file while the app is running can miss recent writes in the
+`-wal` file or produce an inconsistent backup.
+
+For a safe online backup while the service keeps running, use SQLite's backup API:
+
+    python3 -c "import sqlite3; src = sqlite3.connect('grammar_quiz.sqlite3'); dst = sqlite3.connect('grammar_quiz-backup.sqlite3'); src.backup(dst); dst.close(); src.close()"
+
+The `sqlite3` CLI equivalent, if installed, is `sqlite3 grammar_quiz.sqlite3 ".backup 'grammar_quiz-backup.sqlite3'"`.
+Verify the backup with `sqlite3 grammar_quiz-backup.sqlite3 "PRAGMA integrity_check;"` when the CLI is available.
+
+If you instead copy files manually, stop the service first so the database is closed cleanly. Copy the `.sqlite3`
+file and any `-wal`/`-shm` sidecar files alongside it; never copy only the main file while the app is running.
+
+To restore:
+
+1. Stop the app.
+2. Replace the database file with the backup.
+3. Remove any stale `-wal` and `-shm` files left beside the database.
+4. Start the app. Pending migrations are applied automatically at startup.
+
 ## Test
 
 To test use `make local-install` and then `make test-all`. Backend tests create a temporary SQLite database

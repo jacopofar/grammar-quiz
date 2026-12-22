@@ -58,6 +58,20 @@ def index():
     return RedirectResponse(url='/app')
 
 
+@app.get('/healthz')
+async def healthz():
+    """Report whether the database is reachable and the schema is usable."""
+    try:
+        async with get_conn() as conn:
+            await fetch_one(conn, 'SELECT 1 FROM language LIMIT 1')
+    except Exception:  # noqa: BLE001 - any database failure means unhealthy
+        return JSONResponse(
+            {'status': 'error'},
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    return {'status': 'ok'}
+
+
 @app.get('/languages')
 async def get_languages(request: Request):
     """Return list of all available languages and latest used ones."""
