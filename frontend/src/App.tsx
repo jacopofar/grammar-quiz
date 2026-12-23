@@ -46,18 +46,19 @@ function App() {
             <>
               <button
                 className="ui red button"
+                role="menuitem"
                 onClick={() => {
                   axios.post('/login/logout').then(() =>{ window.location.href='./'})}
                 }
               >
                 logout {loggedInUser.name}
               </button>
-              <div className="item"><Link to="/my-profile"><h3>My profile</h3></Link></div>
+              <div className="item" role="none"><Link to="/my-profile" role="menuitem"><h3>My profile</h3></Link></div>
             </>
              :
              null}
-             <div className="divider" />
-             <div className="item"><Link to="/faq"><h3>FAQ</h3></Link></div>
+             <div className="divider" role="separator" />
+             <div className="item" role="none"><Link to="/faq" role="menuitem"><h3>FAQ</h3></Link></div>
             </MenuDropdown>
         </div>
       </nav>

@@ -32,7 +32,9 @@ function CardIssueReport(props: Props) {
         }}
       >
         <div className="field">
+          <label htmlFor="issue-type">Problem type</label>
           <select
+            id="issue-type"
             value={issueType || ''}
             onChange={(e) => setIssueType(e.target.value)}
           >
@@ -43,7 +45,9 @@ function CardIssueReport(props: Props) {
           </select>
         </div>
         <div className="field">
+          <label htmlFor="issue-description">Description</label>
           <textarea
+            id="issue-description"
             dir="auto"
             placeholder="what's up?"
             onChange={(e) => setIssueDescription(e.target.value)}
