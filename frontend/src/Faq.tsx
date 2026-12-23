@@ -17,7 +17,7 @@ function Faq() {
       available under the MIT license.</p>
       <p>This is a project from the <a href="https://blog.tatoeba.org/2020/05/announcing-kodoeba-1.html">Kodoba</a> event</p>
       <h3 className="ui header">How are the questions generated?</h3>
-      <p>The sentences from Tatoeba, around 12 millions at the moment, are processed to extract the words statistically more likely to
+      <p>The sentences from Tatoeba, around 13.8 millions at the moment (December 2026), are processed to extract the words statistically more likely to
          have a grammar role, and compared with multilingual data from <a href="https://en.wiktionary.org/wiki/Wiktionary:Main_Page">en.wiktionary</a> to detect and display the dictionary forms</p>
       <h3 className="ui header">Do I have to login?</h3>
       <p>No. But without logging in you cannot take custom notes on the sentences and the spaced repetition system
