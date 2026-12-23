@@ -17,6 +17,8 @@ dependencies = [
     # settings and validation
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    # .env file loading
+    "python-dotenv==1.2.4",
 ]
 
 [dependency-groups]

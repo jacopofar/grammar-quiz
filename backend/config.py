@@ -1,11 +1,22 @@
+import logging
+import os
+from functools import lru_cache
 from pathlib import Path
 
-from pydantic import ValidationError
+from dotenv import dotenv_values
+from pydantic import PrivateAttr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Use uvicorn's configured logger so startup messages appear when serving the app.
+logger = logging.getLogger('uvicorn.error')
 
 
 class Config(BaseSettings):
-    model_config = SettingsConfigDict(case_sensitive=False)
+    model_config = SettingsConfigDict(
+        case_sensitive=False,
+        env_file='.env',
+        env_file_encoding='utf-8',
+    )
 
     sqlite_db_path: Path = Path('grammar_quiz.sqlite3')
     sso_google_client_id: str | None = None
@@ -14,7 +25,15 @@ class Config(BaseSettings):
     sso_discord_secret: str | None = None
     secret_session_key: str
 
+    _sources: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    @property
+    def sources(self) -> dict[str, str]:
+        """Map environment variable names to where their values came from."""
+        return dict(self._sources)
+
     def __init__(self, **data):
+        env_file = data.get('_env_file', self.model_config.get('env_file'))
         try:
             super().__init__(**data)
         except ValidationError as exc:
@@ -36,3 +55,41 @@ class Config(BaseSettings):
                 lines.extend(f'  - {problem}' for problem in invalid)
             lines.append('See env.list for the required variables.')
             raise SystemExit('\n'.join(lines)) from None
+        self._sources = self._determine_sources(data, env_file)
+        for env_name, source in self._sources.items():
+            logger.info('%s loaded from %s', env_name, source)
+
+    def _determine_sources(self, data: dict, env_file: object) -> dict[str, str]:
+        explicit_fields = {name for name in type(self).model_fields if name in data}
+        environment_names = {name.upper() for name in os.environ}
+        dotenv_paths: list[Path] = []
+        if isinstance(env_file, (list, tuple)):
+            dotenv_paths = [Path(path) for path in env_file]
+        elif isinstance(env_file, (str, Path)):
+            dotenv_paths = [Path(env_file)]
+
+        dotenv_names: set[str] = set()
+        loaded_env_file: Path | None = None
+        for path in dotenv_paths:
+            if path.is_file():
+                dotenv_names.update(name.upper() for name in dotenv_values(path))
+                loaded_env_file = path
+
+        sources: dict[str, str] = {}
+        for field_name in type(self).model_fields:
+            env_name = field_name.upper()
+            if field_name in explicit_fields:
+                source = 'initialization argument'
+            elif env_name in environment_names:
+                source = 'environment variable'
+            elif env_name in dotenv_names:
+                source = f'.env file ({loaded_env_file})'
+            else:
+                source = 'default value'
+            sources[env_name] = source
+        return sources
+
+
+@lru_cache
+def get_config() -> Config:
+    return Config()

@@ -6,10 +6,10 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
 
-from backend.config import Config
+from backend.config import get_config
 from backend.dbutil import execute, fetch_one, get_conn, transaction
 
-config = Config()
+config = get_config()
 logger = logging.getLogger(__name__)
 
 SSO_PROVIDER_LABELS = {

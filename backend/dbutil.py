@@ -9,10 +9,10 @@ import aiosqlite
 from fastapi import FastAPI
 
 import backend.sql
-from backend.config import Config
+from backend.config import get_config
 from backend.migrations import apply_migrations
 
-config = Config()
+config = get_config()
 
 logger = logging.getLogger()
 
