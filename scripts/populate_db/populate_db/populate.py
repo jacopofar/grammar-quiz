@@ -245,6 +245,21 @@ def ingest_cards_file(
     return stats
 
 
+def refresh_language_sentence_counts(conn: sqlite3.Connection) -> None:
+    """Recompute distinct available sentences per language across all card pairs."""
+    conn.execute('DELETE FROM language_sentence_count')
+    conn.execute("""
+        INSERT INTO language_sentence_count (language_id, sentence_count)
+        SELECT lang_id, COUNT(*)
+        FROM (
+            SELECT from_lang AS lang_id, from_id AS sentence_id FROM card
+            UNION
+            SELECT to_lang AS lang_id, to_id AS sentence_id FROM card
+        )
+        GROUP BY lang_id
+        """)
+
+
 def merge_cards(conn: sqlite3.Connection) -> MergeStats:
     """Merge the staging table and the final one."""
     stats = MergeStats()
@@ -310,6 +325,7 @@ def merge_cards(conn: sqlite3.Connection) -> MergeStats:
             """)
         stats.inserted = res.rowcount
         logger.info(f'Inserted {stats.inserted} new cards')
+        refresh_language_sentence_counts(conn)
         count_row = conn.execute('SELECT COUNT(*) AS count FROM card').fetchone()
         stats.final_count = int(count_row['count'])
     return stats

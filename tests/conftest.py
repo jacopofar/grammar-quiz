@@ -17,6 +17,19 @@ apply_migrations(_db_path)
 conn = sqlite3.connect(_db_path)
 conn.execute('PRAGMA foreign_keys=ON')
 conn.executescript((ROOT / 'tests/database_content.sql').read_text(encoding='utf-8'))
+conn.execute('DELETE FROM language_sentence_count')
+conn.execute(
+    """
+    INSERT INTO language_sentence_count (language_id, sentence_count)
+    SELECT lang_id, COUNT(*)
+    FROM (
+        SELECT from_lang AS lang_id, from_id AS sentence_id FROM card
+        UNION
+        SELECT to_lang AS lang_id, to_id AS sentence_id FROM card
+    )
+    GROUP BY lang_id
+    """
+)
 conn.commit()
 conn.close()
 

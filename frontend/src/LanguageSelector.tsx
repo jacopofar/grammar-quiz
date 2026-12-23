@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
+import { formatSentenceCount, isLowSentenceCount } from './languageCount'
 
 interface Props {
   onSelected: (src: string[], tgt: string, cefrLevels: string[]) => void
@@ -11,6 +12,15 @@ const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 interface Language {
   iso693_3: string
   name: string
+  sentence_count?: number
+}
+
+function languageLabel(language: Language): string {
+  return `${language.name} (${formatSentenceCount(language.sentence_count ?? 0)})`
+}
+
+function lowDataClass(language: Language): string {
+  return isLowSentenceCount(language.sentence_count ?? 0) ? ' low-data-language' : ''
 }
 
 function LanguageSelector(props: Props) {
@@ -77,7 +87,10 @@ function LanguageSelector(props: Props) {
     .filter(l => l.name.toLowerCase().includes(search.toLowerCase()))
 
   const selectedNames = srcLangs
-    .map(code => languages.find(l => l.iso693_3 === code)?.name || code)
+    .map(code => {
+      const language = languages.find(l => l.iso693_3 === code)
+      return language ? languageLabel(language) : code
+    })
     .join(', ')
   const englishSelected = srcLangs.includes('eng')
 
@@ -108,13 +121,13 @@ function LanguageSelector(props: Props) {
                 <button
                   key={l.iso693_3}
                   type="button"
-                  className="target-language-option"
+                  className={`target-language-option${lowDataClass(l)}`}
                   onClick={() => {
                     setTgtLang(l.iso693_3)
                     setTargetSearch('')
                   }}
                 >
-                  {l.name}
+                  {languageLabel(l)}
                 </button>
               ))
             }
@@ -130,7 +143,13 @@ function LanguageSelector(props: Props) {
         >
           <option value="">Choose language to exercise</option>
           {targetOptions.map(l => (
-            <option key={l.iso693_3} value={l.iso693_3}>{l.name}</option>
+            <option
+              key={l.iso693_3}
+              value={l.iso693_3}
+              className={lowDataClass(l).trim() || undefined}
+            >
+              {languageLabel(l)}
+            </option>
           ))}
         </select>
       </div>
@@ -147,7 +166,7 @@ function LanguageSelector(props: Props) {
           {knownOptions.map(l => (
             <label
               key={l.iso693_3}
-              className={`language-checkbox${l.iso693_3 === 'eng' ? ' preferred-language' : ''}`}
+              className={`language-checkbox${l.iso693_3 === 'eng' ? ' preferred-language' : ''}${lowDataClass(l)}`}
               title={l.iso693_3 === 'eng' ? 'Common starting language' : undefined}
             >
               <input
@@ -155,7 +174,7 @@ function LanguageSelector(props: Props) {
                 checked={srcLangs.includes(l.iso693_3)}
                 onChange={() => toggleKnownLanguage(l.iso693_3)}
               />
-              {l.name}
+              {l.name} <span className="sentence-count">({formatSentenceCount(l.sentence_count ?? 0)})</span>
             </label>
           ))}
         </div>

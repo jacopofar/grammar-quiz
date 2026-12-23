@@ -6,8 +6,8 @@ import App from './App'
 vi.mock('axios')
 
 const languages = [
-  { iso693_3: 'eng', name: 'English' },
-  { iso693_3: 'deu', name: 'German' },
+  { iso693_3: 'eng', name: 'English', sentence_count: 2_000_000 },
+  { iso693_3: 'deu', name: 'German', sentence_count: 25_000 },
 ]
 
 beforeEach(() => {
@@ -34,7 +34,7 @@ test('renders the title', async () => {
 test('shows the language selectors and menu links', async () => {
   render(<App />)
   expect(await screen.findByText('Language to exercise')).toBeInTheDocument()
-  expect((await screen.findAllByText('German')).length).toBeGreaterThan(0)
+  expect((await screen.findAllByText(/German/)).length).toBeGreaterThan(0)
   expect(screen.getByRole('link', { name: 'Grammar quiz' })).toHaveAttribute('href', './')
 
   fireEvent.click(screen.getByText('Menu'))

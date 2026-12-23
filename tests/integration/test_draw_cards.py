@@ -21,6 +21,8 @@ def test_get_languages(client):
     # the codes are always 3 letters
     assert len(languages['languages'][0]['iso693_3']) == 3
     assert 'name' in languages['languages'][0]
+    assert 'sentence_count' in languages['languages'][0]
+    assert isinstance(languages['languages'][0]['sentence_count'], int)
 
 
 def test_draw_cards_logs_request_filter_and_result(client, caplog):

@@ -139,5 +139,14 @@ def test_main_logs_import_summary_and_merge_counts(tmp_path, monkeypatch, caplog
     ) in caplog.text
     conn = sqlite3.connect(db_path)
     rows = conn.execute('SELECT from_id, from_txt, from_cefr FROM card ORDER BY from_id').fetchall()
+    counts = dict(
+        conn.execute(
+            """
+        SELECT l.iso693_3, lsc.sentence_count
+        FROM language l JOIN language_sentence_count lsc ON lsc.language_id = l.id
+        """
+        ).fetchall()
+    )
     conn.close()
     assert rows == [(1, 'First changed', 'A1'), (7, 'Third', None)]
+    assert counts == {'eng': 2, 'deu': 2}
