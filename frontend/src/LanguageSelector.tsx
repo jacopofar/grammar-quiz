@@ -17,6 +17,7 @@ function LanguageSelector(props: Props) {
   const [tgtLang, setTgtLang] = useState<string>()
   const [errorMsg, setErrorMsg] = useState<string>()
   const [search, setSearch] = useState<string>('')
+  const [targetSearch, setTargetSearch] = useState<string>('')
 
   useEffect(() => {
     async function loadLanguageList() {
@@ -52,7 +53,9 @@ function LanguageSelector(props: Props) {
     () => [...languages].sort((a, b) => a.name.localeCompare(b.name)),
     [languages],
   )
-  const targetOptions = sortedLanguages.filter(l => !srcLangs.includes(l.iso693_3))
+  const targetOptions = sortedLanguages
+    .filter(l => !srcLangs.includes(l.iso693_3))
+    .filter(l => l.name.toLowerCase().includes(targetSearch.trim().toLowerCase()) || l.iso693_3 === tgtLang)
   const knownOptions = sortedLanguages
     .filter(l => l.iso693_3 !== tgtLang)
     .filter(l => l.name.toLowerCase().includes(search.toLowerCase()))
@@ -70,10 +73,22 @@ function LanguageSelector(props: Props) {
       }}
     >
       <div className="field">
-        <label>Language to exercise</label>
+        <label htmlFor="target-language">Language to exercise</label>
+        <input
+          type="text"
+          className="target-language-search"
+          aria-label="Search languages to exercise"
+          placeholder="Search languages..."
+          value={targetSearch}
+          onChange={(e) => setTargetSearch(e.target.value)}
+        />
         <select
+          id="target-language"
           value={tgtLang || ''}
-          onChange={(e) => setTgtLang(e.target.value || undefined)}
+          onChange={(e) => {
+            setTgtLang(e.target.value || undefined)
+            setTargetSearch('')
+          }}
         >
           <option value="">Choose language to exercise</option>
           {targetOptions.map(l => (
@@ -82,8 +97,9 @@ function LanguageSelector(props: Props) {
         </select>
       </div>
       <div className="field">
-        <label>Known languages</label>
+        <label htmlFor="known-languages-search">Known languages</label>
         <input
+          id="known-languages-search"
           type="text"
           placeholder="Search known languages..."
           value={search}

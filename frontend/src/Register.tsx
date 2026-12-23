@@ -44,12 +44,17 @@ function Register() {
         >
           <div className="equal width fields">
             <div className="field">
-              <label>Username</label>
-              <input type='text' onChange={(e) => {setUsername(e.target.value)}} />
+              <label htmlFor="register-username">Username</label>
+              <input
+                id="register-username"
+                type='text'
+                onChange={(e) => {setUsername(e.target.value)}}
+              />
             </div>
             <div className="field">
-              <label>Password</label>
+              <label htmlFor="register-password">Password</label>
               <input
+                id="register-password"
                 type='password'
                 onChange={(e) => {
                   setPassword(e.target.value)
@@ -63,8 +68,9 @@ function Register() {
               />
             </div>
             <div className="field">
-              <label>Confirm password</label>
+              <label htmlFor="register-confirm-password">Confirm password</label>
               <input
+                id="register-confirm-password"
                 type='password'
                 onChange={(e) => {
                   setPassword2(e.target.value)

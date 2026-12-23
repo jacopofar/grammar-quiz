@@ -232,16 +232,18 @@ function ClozeCard(props: CardProps) {
         {showAnswers && props.loggedIn ?
           <div className="ui form">
             <div className="field">
-              <label>You can write yourself an hint to be shown next time with the question</label>
+              <label htmlFor="card-hint">You can write yourself an hint to be shown next time with the question</label>
               <textarea
+                id="card-hint"
                 placeholder="Hint..."
                 value={freeHint}
                 onChange={(e) => {setFreeHint(e.target.value)}}
               />
             </div>
             <div className="field">
-              <label>You may write yourself a note about this sentence to be shown next time after you answer</label>
+              <label htmlFor="card-explanation">You may write yourself a note about this sentence to be shown next time after you answer</label>
               <textarea
+                id="card-explanation"
                 placeholder="Explanation..."
                 value={freeExplanation}
                 onChange={(e) => {setFreeExplanation(e.target.value)}}

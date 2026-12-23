@@ -39,12 +39,12 @@ function Login() {
         >
           <div className="equal width fields">
             <div className="field">
-              <label>Username</label>
-              <input type='text' onChange={(e) => {setUsername(e.target.value)}} />
+              <label htmlFor="login-username">Username</label>
+              <input id="login-username" type='text' onChange={(e) => {setUsername(e.target.value)}} />
             </div>
             <div className="field">
-              <label>Password</label>
-              <input type='password' onChange={(e) => {setPassword(e.target.value)}} />
+              <label htmlFor="login-password">Password</label>
+              <input id="login-password" type='password' onChange={(e) => {setPassword(e.target.value)}} />
             </div>
           </div>
           <button className="ui primary button" type='submit'>Log in</button>

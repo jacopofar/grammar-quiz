@@ -40,6 +40,8 @@ test('submits Other with its description', () => {
   const onReportDone = vi.fn()
   render(<CardIssueReport card={card} onReportDone={onReportDone} />)
 
+  expect(screen.getByLabelText('Problem type')).toBeInTheDocument()
+  expect(screen.getByLabelText('Description')).toBeInTheDocument()
   fireEvent.change(screen.getByRole('combobox'), {
     target: { value: 'OTHER' },
   })
