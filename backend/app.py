@@ -28,6 +28,9 @@ from backend.passwords import hash_password, verify_password
 logger = logging.getLogger()
 logger.setLevel(logging.DEBUG)
 
+# Maximum number of new cards and due/expired cards returned by a study draw.
+STUDY_BATCH_SIZE = 20
+
 EXPORT_README = """# Grammar Quiz review export
 
 This archive contains `revision_logs.jsonl`, with one JSON object per review
@@ -144,6 +147,7 @@ async def draw_cards(qr: QuizRequest, request: Request):
         'target_lang': qr.target_lang,
         'source_langs': json.dumps(qr.source_langs),
         'account_id': current_user,
+        'limit': STUDY_BATCH_SIZE,
     }
 
     async with get_conn() as conn:
@@ -174,35 +178,20 @@ async def draw_cards(qr: QuizRequest, request: Request):
                     'tgt_lang': qr.target_lang,
                 },
             )
-            expired_cards = await fetch_all(conn, get_sql('get_expired_cards'), {'account_id': current_user})
-            languages_l = await fetch_all(conn, 'SELECT id, name, iso693_3 FROM language')
-            src_langs = {}
-            to_lang_id = None
-            to_lang_name = None
-            for lng in languages_l:
-                if lng['iso693_3'] == qr.target_lang:
-                    to_lang_id = lng['id']
-                    to_lang_name = lng['name']
-
-                if lng['iso693_3'] in qr.source_langs:
-                    src_langs[lng['id']] = (lng['iso693_3'], lng['name'])
-
-            converted_expired_cards = []
+            expired_cards = await fetch_all(
+                conn,
+                get_sql('get_expired_cards'),
+                {
+                    'account_id': current_user,
+                    'target_lang': qr.target_lang,
+                    'source_langs': json.dumps(qr.source_langs),
+                    'limit': STUDY_BATCH_SIZE,
+                },
+            )
             for ec in expired_cards:
                 decode_json_field(ec, 'to_tokens')
-                if ec['from_lang'] not in src_langs or ec['to_lang'] != to_lang_id:
-                    continue
-                ec['from_language_code'] = src_langs[ec['from_lang']][0]
-                ec['from_language'] = src_langs[ec['from_lang']][1]
 
-                ec['to_language_code'] = qr.target_lang
-                ec['to_language'] = to_lang_name
-
-                del ec['from_lang']
-                del ec['to_lang']
-                converted_expired_cards.append(ec)
-
-            return converted_expired_cards + cards_new
+            return expired_cards + cards_new
 
 
 class CardAnswer(BaseModel):
