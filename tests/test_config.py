@@ -38,6 +38,30 @@ def test_missing_sso_credentials_are_optional(monkeypatch, tmp_path):
     assert config.sso_discord_secret is None
 
 
+def test_rate_limit_defaults_and_environment_configuration(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('SECRET_SESSION_KEY', 'env-secret')
+    for name in (
+        'LOGIN_RATE_LIMIT_ATTEMPTS',
+        'LOGIN_RATE_LIMIT_WINDOW_SECONDS',
+        'REGISTRATION_RATE_LIMIT_ATTEMPTS',
+        'REGISTRATION_RATE_LIMIT_WINDOW_SECONDS',
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    config = Config()
+    assert config.login_rate_limit_attempts == 10
+    assert config.login_rate_limit_window_seconds == 900
+    assert config.registration_rate_limit_attempts == 10
+    assert config.registration_rate_limit_window_seconds == 3600
+
+    monkeypatch.setenv('LOGIN_RATE_LIMIT_ATTEMPTS', '3')
+    monkeypatch.setenv('REGISTRATION_RATE_LIMIT_WINDOW_SECONDS', '120')
+    configured = Config()
+    assert configured.login_rate_limit_attempts == 3
+    assert configured.registration_rate_limit_window_seconds == 120
+
+
 def test_dotenv_loads_values_and_logs_sources(monkeypatch, tmp_path, caplog):
     monkeypatch.chdir(tmp_path)
     for name in (

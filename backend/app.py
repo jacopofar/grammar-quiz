@@ -14,6 +14,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from backend.auth import attach_auth, log_sso_configuration
+from backend.config import get_config
 from backend.dbutil import (
     execute,
     fetch_all,
@@ -24,9 +25,15 @@ from backend.dbutil import (
 )
 from backend.dbutil import lifespan as db_lifespan
 from backend.passwords import hash_password, verify_password
+from backend.rate_limit import rate_limiter
+
+config = get_config()
 
 logger = logging.getLogger()
 logger.setLevel(logging.DEBUG)
+
+# Maximum number of new cards and due/expired cards returned by a study draw.
+STUDY_BATCH_SIZE = 20
 
 EXPORT_README = """# Grammar Quiz review export
 
@@ -71,6 +78,20 @@ def decode_json_field(row, field):
     if row is not None and isinstance(row.get(field), str):
         row[field] = json.loads(row[field])
     return row
+
+
+def _client_key(request: Request) -> str:
+    if request.client is None:
+        return 'unknown'
+    return request.client.host
+
+
+def _rate_limited(error: str, retry_after: int) -> JSONResponse:
+    return JSONResponse(
+        {'error': error},
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={'Retry-After': str(retry_after)},
+    )
 
 
 # TODO later use a reverse proxy to serve static files
@@ -144,6 +165,7 @@ async def draw_cards(qr: QuizRequest, request: Request):
         'target_lang': qr.target_lang,
         'source_langs': json.dumps(qr.source_langs),
         'account_id': current_user,
+        'limit': STUDY_BATCH_SIZE,
     }
 
     async with get_conn() as conn:
@@ -174,35 +196,20 @@ async def draw_cards(qr: QuizRequest, request: Request):
                     'tgt_lang': qr.target_lang,
                 },
             )
-            expired_cards = await fetch_all(conn, get_sql('get_expired_cards'), {'account_id': current_user})
-            languages_l = await fetch_all(conn, 'SELECT id, name, iso693_3 FROM language')
-            src_langs = {}
-            to_lang_id = None
-            to_lang_name = None
-            for lng in languages_l:
-                if lng['iso693_3'] == qr.target_lang:
-                    to_lang_id = lng['id']
-                    to_lang_name = lng['name']
-
-                if lng['iso693_3'] in qr.source_langs:
-                    src_langs[lng['id']] = (lng['iso693_3'], lng['name'])
-
-            converted_expired_cards = []
+            expired_cards = await fetch_all(
+                conn,
+                get_sql('get_expired_cards'),
+                {
+                    'account_id': current_user,
+                    'target_lang': qr.target_lang,
+                    'source_langs': json.dumps(qr.source_langs),
+                    'limit': STUDY_BATCH_SIZE,
+                },
+            )
             for ec in expired_cards:
                 decode_json_field(ec, 'to_tokens')
-                if ec['from_lang'] not in src_langs or ec['to_lang'] != to_lang_id:
-                    continue
-                ec['from_language_code'] = src_langs[ec['from_lang']][0]
-                ec['from_language'] = src_langs[ec['from_lang']][1]
 
-                ec['to_language_code'] = qr.target_lang
-                ec['to_language'] = to_lang_name
-
-                del ec['from_lang']
-                del ec['to_lang']
-                converted_expired_cards.append(ec)
-
-            return converted_expired_cards + cards_new
+            return expired_cards + cards_new
 
 
 class CardAnswer(BaseModel):
@@ -334,6 +341,15 @@ async def register_user(cred: UserCreationRequest, request: Request):
     Sets the session and return OK when the user could be created,
     or return a JSON with the error field describing the problem.
     """
+    registration_key = f'registration:{_client_key(request)}'
+    retry_after = rate_limiter.acquire(
+        registration_key,
+        config.registration_rate_limit_attempts,
+        config.registration_rate_limit_window_seconds,
+    )
+    if retry_after > 0:
+        return _rate_limited('Too many registration attempts. Try again later.', retry_after)
+
     password_hash = await asyncio.to_thread(hash_password, cred.password)
     async with get_conn() as conn, transaction(conn):
         found = await fetch_one(
@@ -391,6 +407,15 @@ async def login(cred: UserLoginRequest, request: Request):
     Sets the session and return OK when the user could log in,
     or return a JSON with the error field describing the problem.
     """
+    login_key = f'login:{_client_key(request)}'
+    retry_after = rate_limiter.retry_after(
+        login_key,
+        config.login_rate_limit_attempts,
+        config.login_rate_limit_window_seconds,
+    )
+    if retry_after > 0:
+        return _rate_limited('Too many failed login attempts. Try again later.', retry_after)
+
     async with get_conn() as conn:
         found = await fetch_one(
             conn,
@@ -402,6 +427,7 @@ async def login(cred: UserLoginRequest, request: Request):
             {'username': cred.username},
         )
     if found is None:
+        rate_limiter.record(login_key, config.login_rate_limit_window_seconds)
         return JSONResponse(
             {'error': 'Invalid credentials'},
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -413,6 +439,7 @@ async def login(cred: UserLoginRequest, request: Request):
         found['password_salt'],
     )
     if not valid:
+        rate_limiter.record(login_key, config.login_rate_limit_window_seconds)
         return JSONResponse(
             {'error': 'Invalid credentials'},
             status_code=status.HTTP_400_BAD_REQUEST,

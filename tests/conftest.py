@@ -3,7 +3,10 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from backend.migrations import apply_migrations
+from backend.rate_limit import rate_limiter
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -23,3 +26,10 @@ os.environ.setdefault('SSO_GOOGLE_SECRET', 'fake')
 os.environ.setdefault('SSO_DISCORD_CLIENT_ID', 'fake')
 os.environ.setdefault('SSO_DISCORD_SECRET', 'fake')
 os.environ.setdefault('SECRET_SESSION_KEY', 'fake')
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    rate_limiter.clear()
+    yield
+    rate_limiter.clear()
