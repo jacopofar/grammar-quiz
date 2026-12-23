@@ -14,7 +14,7 @@ from backend.migrations import apply_migrations
 
 config = get_config()
 
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
 
 # journal_mode=WAL is persistent in the database file and is enabled once during
 # migrations; every connection still needs these per-connection safety pragmas.
@@ -40,16 +40,16 @@ async def _open_connection() -> aiosqlite.Connection:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.debug(
+    logger.info(
         'App did startup, migrating sqlite database %s',
         config.sqlite_db_path,
     )
     version = await asyncio.to_thread(apply_migrations, config.sqlite_db_path)
-    logger.debug('Database is at schema version %s', version)
+    logger.info('Database is at schema version %s', version)
     conn = await _open_connection()
     await conn.close()
     yield
-    logger.debug('App shutting down')
+    logger.info('App shutting down')
 
 
 @asynccontextmanager

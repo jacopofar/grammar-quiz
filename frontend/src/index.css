@@ -67,6 +67,44 @@ span.expected-answer {
   cursor: pointer;
 }
 
+.language-checkbox.preferred-language {
+  background: #eaf4fc;
+  border-radius: 0.28571429rem;
+  font-weight: 600;
+  padding: 0.15em 0.35em;
+}
+
+.target-language-results {
+  max-height: 12em;
+  overflow-y: auto;
+  margin-top: 0.4em;
+  margin-bottom: 0.5em;
+  border: 1px solid rgba(34, 36, 38, 0.15);
+  border-radius: 0.28571429rem;
+}
+
+.target-language-option {
+  display: block;
+  width: 100%;
+  padding: 0.4em 0.6em;
+  border: 0;
+  border-bottom: 1px solid rgba(34, 36, 38, 0.08);
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.target-language-option:hover,
+.target-language-option:focus {
+  background: #f3f4f5;
+}
+
+.target-language-empty {
+  margin: 0;
+  padding: 0.4em 0.6em;
+}
+
 .ui.form select {
   width: 100%;
   padding: 0.67857143em 1em;
