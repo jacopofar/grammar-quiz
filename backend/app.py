@@ -14,6 +14,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from backend.auth import attach_auth, log_sso_configuration
+from backend.config import get_config
 from backend.dbutil import (
     execute,
     fetch_all,
@@ -24,6 +25,9 @@ from backend.dbutil import (
 )
 from backend.dbutil import lifespan as db_lifespan
 from backend.passwords import hash_password, verify_password
+from backend.rate_limit import rate_limiter
+
+config = get_config()
 
 logger = logging.getLogger()
 logger.setLevel(logging.DEBUG)
@@ -74,6 +78,20 @@ def decode_json_field(row, field):
     if row is not None and isinstance(row.get(field), str):
         row[field] = json.loads(row[field])
     return row
+
+
+def _client_key(request: Request) -> str:
+    if request.client is None:
+        return 'unknown'
+    return request.client.host
+
+
+def _rate_limited(error: str, retry_after: int) -> JSONResponse:
+    return JSONResponse(
+        {'error': error},
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={'Retry-After': str(retry_after)},
+    )
 
 
 # TODO later use a reverse proxy to serve static files
@@ -323,6 +341,15 @@ async def register_user(cred: UserCreationRequest, request: Request):
     Sets the session and return OK when the user could be created,
     or return a JSON with the error field describing the problem.
     """
+    registration_key = f'registration:{_client_key(request)}'
+    retry_after = rate_limiter.acquire(
+        registration_key,
+        config.registration_rate_limit_attempts,
+        config.registration_rate_limit_window_seconds,
+    )
+    if retry_after > 0:
+        return _rate_limited('Too many registration attempts. Try again later.', retry_after)
+
     password_hash = await asyncio.to_thread(hash_password, cred.password)
     async with get_conn() as conn, transaction(conn):
         found = await fetch_one(
@@ -380,6 +407,15 @@ async def login(cred: UserLoginRequest, request: Request):
     Sets the session and return OK when the user could log in,
     or return a JSON with the error field describing the problem.
     """
+    login_key = f'login:{_client_key(request)}'
+    retry_after = rate_limiter.retry_after(
+        login_key,
+        config.login_rate_limit_attempts,
+        config.login_rate_limit_window_seconds,
+    )
+    if retry_after > 0:
+        return _rate_limited('Too many failed login attempts. Try again later.', retry_after)
+
     async with get_conn() as conn:
         found = await fetch_one(
             conn,
@@ -391,6 +427,7 @@ async def login(cred: UserLoginRequest, request: Request):
             {'username': cred.username},
         )
     if found is None:
+        rate_limiter.record(login_key, config.login_rate_limit_window_seconds)
         return JSONResponse(
             {'error': 'Invalid credentials'},
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -402,6 +439,7 @@ async def login(cred: UserLoginRequest, request: Request):
         found['password_salt'],
     )
     if not valid:
+        rate_limiter.record(login_key, config.login_rate_limit_window_seconds)
         return JSONResponse(
             {'error': 'Invalid credentials'},
             status_code=status.HTTP_400_BAD_REQUEST,
