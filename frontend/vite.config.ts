@@ -14,8 +14,10 @@ const proxiedPaths = [
   '/download',
 ]
 
-export default defineConfig({
-  base: '/app/',
+export default defineConfig(({ command }) => ({
+  // Production builds use relative asset URLs so the app can be served from
+  // any reverse-proxy prefix without knowing that prefix at build time.
+  base: command === 'build' ? './' : '/app/',
   plugins: [react()],
   server: {
     port: 3000,
@@ -33,4 +35,4 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',
   },
-})
+}))

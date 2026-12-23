@@ -39,7 +39,7 @@ function App() {
       <nav className="ui fixed top inverted menu">
         <div className="ui container">
           <div className="header item">
-            <a href="/">Grammar quiz</a>
+            <a href="./">Grammar quiz</a>
           </div>
           <MenuDropdown label='Menu'>
             {loggedInUser?.loggedIn ?
@@ -47,7 +47,7 @@ function App() {
               <button
                 className="ui red button"
                 onClick={() => {
-                  axios.post('/login/logout').then(() =>{ window.location.href='/'})}
+                  axios.post('/login/logout').then(() =>{ window.location.href='./'})}
                 }
               >
                 logout {loggedInUser.name}

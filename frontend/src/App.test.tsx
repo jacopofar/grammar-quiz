@@ -35,6 +35,7 @@ test('shows the language selectors and menu links', async () => {
   render(<App />)
   expect(await screen.findByText('Language to exercise')).toBeInTheDocument()
   expect((await screen.findAllByText('German')).length).toBeGreaterThan(0)
+  expect(screen.getByRole('link', { name: 'Grammar quiz' })).toHaveAttribute('href', './')
 
   fireEvent.click(screen.getByText('Menu'))
   expect(screen.getByText('FAQ')).toBeInTheDocument()

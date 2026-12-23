@@ -44,7 +44,7 @@ function SsoButtons(props: Props) {
         type='button'
         disabled={disabled || !providers.google}
         title={providers.google ? undefined : 'Google login is not configured on this server'}
-        onClick={() => {window.location.href='/login/googlelogin'}}
+        onClick={() => {window.location.href='../login/googlelogin'}}
       >
         Use your Google account
       </button>
@@ -53,7 +53,7 @@ function SsoButtons(props: Props) {
         type='button'
         disabled={disabled || !providers.discord}
         title={providers.discord ? undefined : 'Discord login is not configured on this server'}
-        onClick={() => {window.location.href='/login/discordlogin'}}
+        onClick={() => {window.location.href='../login/discordlogin'}}
       >
         Use your Discord account
       </button>

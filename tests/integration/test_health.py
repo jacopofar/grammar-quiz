@@ -12,6 +12,13 @@ def client():
         yield client
 
 
+def test_index_redirects_to_relative_app_path(client):
+    response = client.get('/', follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers['location'] == 'app/'
+
+
 def test_healthz_ok(client):
     response = client.get('/healthz')
 

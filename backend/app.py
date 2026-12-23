@@ -81,7 +81,7 @@ app.mount('/app', StaticFiles(directory=Path(__file__).parent / 'static', check_
 @app.get('/')
 def index():
     """Redirect the user to the static app."""
-    return RedirectResponse(url='/app')
+    return RedirectResponse(url='app/')
 
 
 @app.get('/healthz')

@@ -16,7 +16,7 @@ function Login() {
         password: password
       })
       // everything OK, go to the home
-      window.location.href='/'
+      window.location.href='./'
     }
     catch (error) {
       const message = axios.isAxiosError(error)

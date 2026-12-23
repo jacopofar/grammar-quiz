@@ -38,7 +38,7 @@ function AccountSettings(props: Props) {
         current_password: currentPassword,
         new_password: newPassword,
       })
-      window.location.href = '/login'
+      window.location.href = './#/login'
     }
     catch (error) {
       setPasswordError(errorMessage(error))
@@ -59,7 +59,7 @@ function AccountSettings(props: Props) {
       await axios.post('/account/delete', {
         confirm_username: confirmUsername,
       })
-      window.location.href = '/'
+      window.location.href = './'
     }
     catch (error) {
       setDeleteError(errorMessage(error))

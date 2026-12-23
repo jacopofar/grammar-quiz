@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlsplit, urlunsplit
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import FastAPI, HTTPException
@@ -63,7 +64,13 @@ def log_sso_configuration(app: FastAPI) -> None:
 def _redirect_uri(request: Request, endpoint: str) -> str:
     redirect_uri = str(request.url_for(endpoint))
     if 'X-Forwarded-Proto' in request.headers:
-        redirect_uri = redirect_uri.replace('http:', request.headers['X-Forwarded-Proto'] + ':')
+        redirect_uri = redirect_uri.replace('http:', request.headers['X-Forwarded-Proto'] + ':', 1)
+    forwarded_prefix = request.headers.get('X-Forwarded-Prefix', '').strip('/')
+    if forwarded_prefix:
+        parsed = urlsplit(redirect_uri)
+        redirect_uri = urlunsplit(
+            (parsed.scheme, parsed.netloc, f'/{forwarded_prefix}{parsed.path}', parsed.query, parsed.fragment)
+        )
     return redirect_uri
 
 
@@ -186,7 +193,7 @@ def attach_auth(app: FastAPI):
         email = user.get('email')
         display_name = user.get('given_name') or user.get('name') or email or 'Google user'
         await _complete_sso_login(request, 'google', str(user['sub']), email, display_name)
-        return RedirectResponse(url='/')
+        return RedirectResponse(url='../app/')
 
     @app.get('/login/discordlogin')
     async def discord_login(request: Request):
@@ -207,7 +214,7 @@ def attach_auth(app: FastAPI):
             raise HTTPException(status_code=401, detail='Could not retrieve Discord user info')
         display_name = profile.get('global_name') or profile.get('username') or 'Discord user'
         await _complete_sso_login(request, 'discord', str(subject), profile.get('email'), display_name)
-        return RedirectResponse(url='/')
+        return RedirectResponse(url='../app/')
 
     @app.post('/login/logout')
     async def logout(request: Request):

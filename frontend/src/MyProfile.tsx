@@ -44,7 +44,7 @@ function MyProfile() {
       <h3>Download</h3>
       <p>You can always download your data, useful for example if you want to extract statistics</p>
       <p>Every sentence is included for your ease, but you can get the full data from the included Tatoeba IDs</p>
-      <p><a href="/download/revision_logs.zip" download>Download all your review data as a ZIP archive (JSONL + README)</a></p>
+      <p><a href="../download/revision_logs.zip" download>Download all your review data as a ZIP archive (JSONL + README)</a></p>
       {loggedInUser ?
         <AccountSettings
           username={loggedInUser.name}
