@@ -16,6 +16,7 @@ class Config(BaseSettings):
         case_sensitive=False,
         env_file='.env',
         env_file_encoding='utf-8',
+        extra='ignore',
     )
 
     sqlite_db_path: Path = Path('grammar_quiz.sqlite3')
@@ -55,11 +56,18 @@ class Config(BaseSettings):
                 lines.extend(f'  - {problem}' for problem in invalid)
             lines.append('See env.list for the required variables.')
             raise SystemExit('\n'.join(lines)) from None
-        self._sources = self._determine_sources(data, env_file)
+        sources, env_file_paths, loaded_env_files = self._determine_sources(data, env_file)
+        self._sources = sources
+        if loaded_env_files:
+            logger.info('Found .env file: %s', ', '.join(str(path) for path in loaded_env_files))
+        elif env_file_paths:
+            logger.info('No .env file found (looked for: %s)', ', '.join(str(path) for path in env_file_paths))
+        else:
+            logger.info('No .env file configured')
         for env_name, source in self._sources.items():
             logger.info('%s loaded from %s', env_name, source)
 
-    def _determine_sources(self, data: dict, env_file: object) -> dict[str, str]:
+    def _determine_sources(self, data: dict, env_file: object) -> tuple[dict[str, str], list[Path], list[Path]]:
         explicit_fields = {name for name in type(self).model_fields if name in data}
         environment_names = {name.upper() for name in os.environ}
         dotenv_paths: list[Path] = []
@@ -68,12 +76,13 @@ class Config(BaseSettings):
         elif isinstance(env_file, (str, Path)):
             dotenv_paths = [Path(env_file)]
 
-        dotenv_names: set[str] = set()
-        loaded_env_file: Path | None = None
+        dotenv_origins: dict[str, Path] = {}
+        loaded_env_files: list[Path] = []
         for path in dotenv_paths:
             if path.is_file():
-                dotenv_names.update(name.upper() for name in dotenv_values(path))
-                loaded_env_file = path
+                loaded_env_files.append(path)
+                for name in dotenv_values(path):
+                    dotenv_origins[name.upper()] = path
 
         sources: dict[str, str] = {}
         for field_name in type(self).model_fields:
@@ -82,12 +91,12 @@ class Config(BaseSettings):
                 source = 'initialization argument'
             elif env_name in environment_names:
                 source = 'environment variable'
-            elif env_name in dotenv_names:
-                source = f'.env file ({loaded_env_file})'
+            elif env_name in dotenv_origins:
+                source = f'.env file ({dotenv_origins[env_name]})'
             else:
                 source = 'default value'
             sources[env_name] = source
-        return sources
+        return sources, dotenv_paths, loaded_env_files
 
 
 @lru_cache

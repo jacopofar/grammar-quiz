@@ -66,8 +66,32 @@ SSO_GOOGLE_CLIENT_ID=dotenv-client
     assert config.sources['SQLITE_DB_PATH'] == '.env file (.env)'
     assert config.sources['SSO_GOOGLE_CLIENT_ID'] == '.env file (.env)'
     assert config.sources['SSO_GOOGLE_SECRET'] == 'default value'
+    assert 'Found .env file: .env' in caplog.text
     assert 'SQLITE_DB_PATH loaded from .env file (.env)' in caplog.text
     assert 'SSO_GOOGLE_SECRET loaded from default value' in caplog.text
+
+
+def test_logs_when_env_file_is_missing(monkeypatch, tmp_path, caplog):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('SECRET_SESSION_KEY', 'env-secret')
+
+    caplog.set_level(logging.INFO)
+    Config()
+
+    assert 'No .env file found (looked for: .env)' in caplog.text
+
+
+def test_logs_env_file_presence_even_when_no_values_come_from_it(monkeypatch, tmp_path, caplog):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / '.env').write_text('UNRELATED=value\n', encoding='utf-8')
+    monkeypatch.setenv('SECRET_SESSION_KEY', 'env-secret')
+
+    caplog.set_level(logging.INFO)
+    config = Config()
+
+    assert config.sources['SECRET_SESSION_KEY'] == 'environment variable'
+    assert 'Found .env file: .env' in caplog.text
+    assert 'SECRET_SESSION_KEY loaded from environment variable' in caplog.text
 
 
 def test_environment_variables_take_precedence_over_dotenv(monkeypatch, tmp_path, caplog):
@@ -100,5 +124,6 @@ SSO_GOOGLE_CLIENT_ID=dotenv-client
     assert config.sources['SQLITE_DB_PATH'] == 'environment variable'
     assert config.sources['SECRET_SESSION_KEY'] == 'environment variable'
     assert config.sources['SSO_GOOGLE_CLIENT_ID'] == '.env file (.env)'
+    assert 'Found .env file: .env' in caplog.text
     assert 'SQLITE_DB_PATH loaded from environment variable' in caplog.text
     assert 'SSO_GOOGLE_CLIENT_ID loaded from .env file (.env)' in caplog.text
