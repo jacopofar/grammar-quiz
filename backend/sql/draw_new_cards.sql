@@ -1,4 +1,4 @@
--- retrieves up to 20 cards never seen by a given user and source/target language
+-- retrieves up to :limit cards never seen by a given user and source/target language
 SELECT
     fl.name        AS from_language,
     tl.name        AS to_language,
@@ -28,4 +28,7 @@ WHERE
   AND tl.iso693_3 = :target_lang
   AND cus.account_id IS NULL
   AND tro.account_id IS NULL
-LIMIT 20
+ORDER BY
+    c.from_id,
+    c.to_id
+LIMIT :limit

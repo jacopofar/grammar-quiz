@@ -16,6 +16,14 @@ config = get_config()
 
 logger = logging.getLogger()
 
+# journal_mode=WAL is persistent in the database file and is enabled once during
+# migrations; every connection still needs these per-connection safety pragmas.
+PER_CONNECTION_PRAGMAS = (
+    'PRAGMA busy_timeout=5000',
+    'PRAGMA foreign_keys=ON',
+    'PRAGMA synchronous=NORMAL',
+)
+
 
 async def _open_connection() -> aiosqlite.Connection:
     conn = await aiosqlite.connect(
@@ -24,12 +32,7 @@ async def _open_connection() -> aiosqlite.Connection:
         isolation_level=None,
     )
     conn.row_factory = sqlite3.Row
-    for pragma in (
-        'PRAGMA busy_timeout=5000',
-        'PRAGMA foreign_keys=ON',
-        'PRAGMA synchronous=NORMAL',
-        'PRAGMA journal_mode=WAL',
-    ):
+    for pragma in PER_CONNECTION_PRAGMAS:
         cursor = await conn.execute(pragma)
         await cursor.close()
     return conn
