@@ -132,7 +132,13 @@ async def get_languages(request: Request):
         langs = await fetch_all(
             conn,
             """
-            SELECT iso693_3, name FROM language
+            SELECT
+                l.iso693_3,
+                l.name,
+                COALESCE(lsc.sentence_count, 0) AS sentence_count
+            FROM language l
+                LEFT JOIN language_sentence_count lsc
+                    ON lsc.language_id = l.id
             """,
         )
         latest = await fetch_one(

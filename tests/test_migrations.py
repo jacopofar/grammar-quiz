@@ -9,8 +9,8 @@ from backend.migrations import MIGRATIONS_DIR, apply_migrations
 def test_fresh_database_is_migrated_and_idempotent(tmp_path):
     db_path = tmp_path / 'fresh.sqlite3'
 
-    assert apply_migrations(db_path) == 3
-    assert apply_migrations(db_path) == 3
+    assert apply_migrations(db_path) == 4
+    assert apply_migrations(db_path) == 4
 
     conn = sqlite3.connect(db_path)
     try:
@@ -22,8 +22,8 @@ def test_fresh_database_is_migrated_and_idempotent(tmp_path):
     finally:
         conn.close()
 
-    assert version == 3
-    assert {'language', 'account', 'account_identity', 'card', 'revlog'} <= tables
+    assert version == 4
+    assert {'language', 'account', 'account_identity', 'card', 'revlog', 'language_sentence_count'} <= tables
     assert {
         'card_user_state_account_next_review_index',
         'revlog_account_review_time_index',

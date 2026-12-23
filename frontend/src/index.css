@@ -74,6 +74,18 @@ span.expected-answer {
   padding: 0.15em 0.35em;
 }
 
+.language-checkbox.low-data-language,
+.target-language-option.low-data-language,
+option.low-data-language {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.sentence-count {
+  color: rgba(0, 0, 0, 0.55);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .target-language-results {
   max-height: 12em;
   overflow-y: auto;
