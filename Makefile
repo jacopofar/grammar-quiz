@@ -30,7 +30,7 @@ global-backend-install:
 
 .PHONY: local-run-backend
 local-run-backend:
-	uv run uvicorn backend.app:app --reload
+	uv run uvicorn backend.app:app --reload --host 0.0.0.0
 
 
 .PHONY: local-run-frontend
