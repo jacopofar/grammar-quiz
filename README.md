@@ -1,6 +1,7 @@
 # grammar-quiz
 Online cloze deletion tool focused on grammar
 
+__Try it live__ at: https://jacopofarina.eu/grammarquiz/app/
 
 [![CI](https://github.com/jacopofar/grammar-quiz/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/jacopofar/grammar-quiz/actions/workflows/ci.yml)
 
