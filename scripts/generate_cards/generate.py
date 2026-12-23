@@ -2,6 +2,7 @@ import argparse
 import json
 import mmap
 import shutil
+import sqlite3
 import tarfile
 import tempfile
 from array import array
@@ -139,6 +140,26 @@ def normalized(text: str):
 def tokenize(text: str, lang: str) -> list[str]:
     """Split a string into tokens using ICU word boundaries."""
     return list(WordBreaker(text, lang))
+
+
+def load_cefr_levels(cefr_levels_file: str | None) -> dict[int, str]:
+    """Load cached English sentence CEFR levels keyed by sentence id."""
+    if not cefr_levels_file:
+        return {}
+    path = Path(cefr_levels_file)
+    if not path.exists():
+        print(f'CEFR levels file {path} not found; cards will not include CEFR levels')
+        return {}
+    conn = sqlite3.connect(path)
+    try:
+        return {
+            int(sentence_id): str(level)
+            for sentence_id, level in conn.execute(
+                'SELECT sentence_id, cefr_level FROM sentence_cefr WHERE cefr_level IS NOT NULL'
+            )
+        }
+    finally:
+        conn.close()
 
 
 def get_unambiguous_roots(base_forms_file: str) -> dict[str, dict[str, str]]:
@@ -312,6 +333,7 @@ def _write_card(
     to_id: int,
     from_txt: str,
     to_txt: str,
+    from_cefr: str | None,
     base_forms: dict[str, dict[str, str]],
     most_commons: dict[str, set[str]],
 ) -> bool:
@@ -401,6 +423,7 @@ def _write_card(
                 'to_id': to_id,
                 'from_txt': from_txt,
                 'original_txt': to_txt,
+                'from_cefr': from_cefr,
                 'resulting_tokens': tokens,
             }
         )
@@ -409,7 +432,12 @@ def _write_card(
     return True
 
 
-def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
+def main_multi(
+    sentence_file: str,
+    link_file: str,
+    base_forms_file: str,
+    cefr_levels_file: str | None = None,
+):
     """Produce the cloze deletion cards for all language pairs.
 
     Sentences, links, and sentence-pair processing are staged on disk so the
@@ -418,6 +446,9 @@ def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
     sentence_file = str(ensure_tatoeba_csv('sentences', sentence_file))
     link_file = str(ensure_tatoeba_csv('links', link_file))
     print(f'Processing files {sentence_file}, {link_file}, {base_forms_file}...')
+    cefr_levels = load_cefr_levels(cefr_levels_file)
+    if cefr_levels:
+        print(f'Loaded CEFR levels for {len(cefr_levels)} English sentences')
 
     with tempfile.TemporaryDirectory(prefix='.grammar-quiz-import-', dir='.') as work_dir_name:
         work_dir = Path(work_dir_name)
@@ -456,6 +487,7 @@ def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
                             continue
                         from_lang, from_txt = from_sentence
                         to_lang, to_txt = to_sentence
+                        from_cefr = cefr_levels.get(from_id) if from_lang == 'eng' else None
                         if _write_card(
                             out,
                             out_details,
@@ -465,6 +497,7 @@ def main_multi(sentence_file: str, link_file: str, base_forms_file: str):
                             to_id,
                             from_txt,
                             to_txt,
+                            from_cefr,
                             base_forms,
                             most_commons,
                         ):
@@ -481,6 +514,16 @@ if __name__ == '__main__':
         nargs='*',
         help='base forms JSONL file, or sentences CSV, links CSV and base forms JSONL',
     )
+    parser.add_argument(
+        '--cefr-levels',
+        default='english_cefr.sqlite',
+        help='SQLite cache with English sentence CEFR levels (default: english_cefr.sqlite)',
+    )
+    parser.add_argument(
+        '--download-tatoeba-only',
+        action='store_true',
+        help='download/cache the Tatoeba CSV exports and exit',
+    )
     args = parser.parse_args()
     if len(args.files) == 0:
         sentences, links, base_forms = ('sentences.csv', 'links.csv', 'base_forms.jsonl')
@@ -490,4 +533,8 @@ if __name__ == '__main__':
         sentences, links, base_forms = args.files
     else:
         parser.error('Provide the base forms JSONL file, or sentences CSV, links CSV and base forms JSONL')
-    main_multi(sentences, links, base_forms)
+    if args.download_tatoeba_only:
+        ensure_tatoeba_csv('sentences', sentences)
+        ensure_tatoeba_csv('links', links)
+    else:
+        main_multi(sentences, links, base_forms, args.cefr_levels)

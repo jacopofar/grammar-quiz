@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, status
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
@@ -151,6 +151,7 @@ async def get_languages(request: Request):
 class QuizRequest(BaseModel):
     source_langs: list[str]
     target_lang: str
+    cefr_levels: list[str] = Field(default_factory=list)
 
 
 @app.post('/draw_cards')
@@ -161,11 +162,14 @@ async def draw_cards(qr: QuizRequest, request: Request):
     brand new cards.
     """
     current_user = request.session.get('id', 1)
+    cefr_levels = qr.cefr_levels if 'eng' in qr.source_langs else []
     params = {
         'target_lang': qr.target_lang,
         'source_langs': json.dumps(qr.source_langs),
         'account_id': current_user,
         'limit': STUDY_BATCH_SIZE,
+        'cefr_levels': json.dumps(cefr_levels),
+        'filter_cefr': int(bool(cefr_levels)),
     }
 
     async with get_conn() as conn:
@@ -196,16 +200,7 @@ async def draw_cards(qr: QuizRequest, request: Request):
                     'tgt_lang': qr.target_lang,
                 },
             )
-            expired_cards = await fetch_all(
-                conn,
-                get_sql('get_expired_cards'),
-                {
-                    'account_id': current_user,
-                    'target_lang': qr.target_lang,
-                    'source_langs': json.dumps(qr.source_langs),
-                    'limit': STUDY_BATCH_SIZE,
-                },
-            )
+            expired_cards = await fetch_all(conn, get_sql('get_expired_cards'), params)
             for ec in expired_cards:
                 decode_json_field(ec, 'to_tokens')
 

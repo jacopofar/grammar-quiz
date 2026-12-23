@@ -42,6 +42,8 @@ def test_study_and_stats_queries_use_expected_indexes():
                     'target_lang': 'deu',
                     'source_langs': '["eng"]',
                     'limit': 20,
+                    'cefr_levels': '[]',
+                    'filter_cefr': 0,
                 },
             )
         ]

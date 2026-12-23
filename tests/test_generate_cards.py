@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import sqlite3
 import types
 from pathlib import Path
 
@@ -149,3 +150,36 @@ def test_partition_links_preserves_every_link(tmp_path, monkeypatch):
             a, b = line.split('\t')
             partitioned.append((int(a), int(b)))
     assert sorted(partitioned) == sorted(links)
+
+
+def test_generated_cards_include_english_cefr_levels(tmp_path, monkeypatch):
+    generate = _load_generate()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(generate, 'EMPTY_CLOZE_FACTOR', 1)
+
+    sentences = [f'{i}\teng\tthe cat sat on the mat number {i} today' for i in range(1, 201)]
+    (tmp_path / 'sentences.csv').write_text('\n'.join(sentences) + '\n', encoding='utf-8')
+    (tmp_path / 'links.csv').write_text('\n'.join(f'{i}\t{i}' for i in range(1, 201)) + '\n', encoding='utf-8')
+    (tmp_path / 'base_forms.jsonl').write_text('', encoding='utf-8')
+    cefr_path = tmp_path / 'english_cefr.sqlite'
+    conn = sqlite3.connect(cefr_path)
+    conn.execute(
+        'CREATE TABLE sentence_cefr (sentence_id INTEGER PRIMARY KEY, text_hash TEXT NOT NULL, cefr_level TEXT)'
+    )
+    conn.executemany(
+        'INSERT INTO sentence_cefr VALUES (?, ?, ?)',
+        [(i, 'hash', 'A1' if i % 2 else 'B1') for i in range(1, 201)],
+    )
+    conn.commit()
+    conn.close()
+
+    generate.main_multi(
+        str(tmp_path / 'sentences.csv'),
+        str(tmp_path / 'links.csv'),
+        str(tmp_path / 'base_forms.jsonl'),
+        str(cefr_path),
+    )
+
+    cards = [json.loads(line) for line in (tmp_path / 'universal_cards.jsonl').read_text(encoding='utf-8').splitlines()]
+    assert cards
+    assert all(card['from_cefr'] == ('A1' if card['from_id'] % 2 else 'B1') for card in cards)

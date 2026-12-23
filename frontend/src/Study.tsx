@@ -7,7 +7,7 @@ import LanguageSelector from './LanguageSelector'
 import Quiz, { Card } from './Quiz'
 
 function Study(props: {loggedIn: boolean}) {
-  const [sourceTargetLanguage, setSourceTargetLanguage] = useState<{src: string[], tgt: string}>()
+  const [sourceTargetLanguage, setSourceTargetLanguage] = useState<{src: string[], tgt: string, cefrLevels: string[]}>()
   const [quizCards, setQuizCards] = useState<Card[]>()
   const [loading, setLoading] = useState<boolean>(false)
   const [errorMessage, setErrorMessage] = useState<string>('')
@@ -21,7 +21,8 @@ function Study(props: {loggedIn: boolean}) {
       try {
         const cards = (await axios.post('/draw_cards', {
           target_lang: sourceTargetLanguage?.tgt,
-          source_langs: sourceTargetLanguage?.src
+          source_langs: sourceTargetLanguage?.src,
+          cefr_levels: sourceTargetLanguage?.cefrLevels
         })).data
         setQuizCards(cards.map((c: any) => ({
           fromId: c.from_id,
@@ -69,9 +70,9 @@ function Study(props: {loggedIn: boolean}) {
       {(sourceTargetLanguage) ? null :
         <div className="ui segment">
           <LanguageSelector
-            onSelected={(src, tgt) => {
+            onSelected={(src, tgt, cefrLevels) => {
               setLoading(true)
-              setSourceTargetLanguage({src, tgt})}}
+              setSourceTargetLanguage({src, tgt, cefrLevels})}}
             loggedIn={props.loggedIn}
           />
           {props.loggedIn ?

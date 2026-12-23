@@ -29,6 +29,11 @@ WHERE
   AND cus.next_review < CURRENT_TIMESTAMP
   AND fl.iso693_3 IN (SELECT value FROM json_each(:source_langs))
   AND tl.iso693_3 = :target_lang
+  AND (
+      :filter_cefr = 0
+      OR fl.iso693_3 <> 'eng'
+      OR c.from_cefr IN (SELECT value FROM json_each(:cefr_levels))
+  )
 ORDER BY
     cus.next_review,
     c.from_id,

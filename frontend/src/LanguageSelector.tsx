@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 
 interface Props {
-  onSelected: (src: string[], tgt: string) => void
+  onSelected: (src: string[], tgt: string, cefrLevels: string[]) => void
   loggedIn: boolean
 }
+
+const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 interface Language {
   iso693_3: string
@@ -18,6 +20,7 @@ function LanguageSelector(props: Props) {
   const [errorMsg, setErrorMsg] = useState<string>()
   const [search, setSearch] = useState<string>('')
   const [targetSearch, setTargetSearch] = useState<string>('')
+  const [cefrLevels, setCefrLevels] = useState<string[]>([])
 
   useEffect(() => {
     async function loadLanguageList() {
@@ -39,13 +42,19 @@ function LanguageSelector(props: Props) {
     }
     else {
       setErrorMsg(undefined)
-      props.onSelected(srcLangs, tgtLang)
+      props.onSelected(srcLangs, tgtLang, srcLangs.includes('eng') ? cefrLevels : [])
     }
   }
 
   const toggleKnownLanguage = (code: string) => {
     setSrcLangs(prev =>
       prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code]
+    )
+  }
+
+  const toggleCefrLevel = (level: string) => {
+    setCefrLevels(prev =>
+      prev.includes(level) ? prev.filter(c => c !== level) : [...prev, level]
     )
   }
 
@@ -63,6 +72,7 @@ function LanguageSelector(props: Props) {
   const selectedNames = srcLangs
     .map(code => languages.find(l => l.iso693_3 === code)?.name || code)
     .join(', ')
+  const englishSelected = srcLangs.includes('eng')
 
   return (
     <form
@@ -121,6 +131,27 @@ function LanguageSelector(props: Props) {
           <p>Selected: {selectedNames}</p>
         }
       </div>
+      <p className="cefr-note">
+        English source sentences are tagged with estimated CEFR levels (A1-C2). Select English as a known language to filter by level.
+      </p>
+      {englishSelected &&
+        <div className="field">
+          <label>CEFR level</label>
+          <div className="language-checkboxes cefr-checkboxes">
+            {CEFR_LEVELS.map(level => (
+              <label key={level} className="language-checkbox">
+                <input
+                  type="checkbox"
+                  checked={cefrLevels.includes(level)}
+                  onChange={() => toggleCefrLevel(level)}
+                />
+                {level}
+              </label>
+            ))}
+          </div>
+          <p className="cefr-note">Leave all levels unchecked to include every level.</p>
+        </div>
+      }
       <button className="ui primary button" type="submit">Start learning!</button>
       {errorMsg &&
         <label className="ui red prompt label">

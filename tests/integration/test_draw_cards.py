@@ -102,7 +102,7 @@ def test_answer_then_redraw(client):
     assert (card2['from_id'], card2['to_id']) in cards
 
 
-def _insert_cards(conn, from_lang, to_lang, base_id, count):
+def _insert_cards(conn, from_lang, to_lang, base_id, count, from_cefr=None):
     cards = [
         (
             from_lang,
@@ -112,14 +112,15 @@ def _insert_cards(conn, from_lang, to_lang, base_id, count):
             'from text',
             'original text',
             '["token"]',
+            from_cefr,
         )
         for idx in range(count)
     ]
     conn.executemany(
         """
         INSERT INTO card (
-            from_lang, to_lang, from_id, to_id, from_txt, original_txt, to_tokens
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            from_lang, to_lang, from_id, to_id, from_txt, original_txt, to_tokens, from_cefr
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         cards,
     )
@@ -185,3 +186,75 @@ def test_new_cards_are_capped_and_deterministically_ordered(client):
 
     assert len(cards) == 20
     assert [card['from_id'] for card in cards] == list(range(9_100_000, 9_100_020))
+
+
+def test_cefr_filter_applies_to_english_source_cards(client):
+    conn = sqlite3.connect(os.environ['SQLITE_DB_PATH'])
+    conn.execute('PRAGMA foreign_keys=ON')
+    try:
+        for idx, level in enumerate(('A1', 'A2', 'B1', None)):
+            _insert_cards(conn, 1, 5, 9_200_000 + idx, 1, from_cefr=level)  # eng -> spa
+        _insert_cards(conn, 0, 5, 9_201_000, 1)  # ara -> spa
+        conn.commit()
+
+        filtered = client.post(
+            '/draw_cards',
+            json={'target_lang': 'spa', 'source_langs': ['eng'], 'cefr_levels': ['A1', 'A2']},
+        ).json()
+        all_levels = client.post(
+            '/draw_cards',
+            json={'target_lang': 'spa', 'source_langs': ['eng'], 'cefr_levels': []},
+        ).json()
+        mixed_sources = client.post(
+            '/draw_cards',
+            json={'target_lang': 'spa', 'source_langs': ['eng', 'ara'], 'cefr_levels': ['A1']},
+        ).json()
+    finally:
+        conn.execute('DELETE FROM card WHERE from_id BETWEEN 9200000 AND 9202000')
+        conn.commit()
+        conn.close()
+
+    assert [card['from_id'] for card in filtered] == [9_200_000, 9_200_001]
+    assert {card['from_id'] for card in all_levels} == {9_200_000, 9_200_001, 9_200_002, 9_200_003}
+    assert {card['from_id'] for card in mixed_sources} == {9_200_000, 9_201_000}
+
+
+def test_cefr_filter_applies_to_due_cards(client):
+    conn = sqlite3.connect(os.environ['SQLITE_DB_PATH'])
+    conn.execute('PRAGMA foreign_keys=ON')
+    try:
+        pairs = []
+        for idx, level in enumerate(('A1', 'B1', 'C1')):
+            pairs.extend(_insert_cards(conn, 1, 5, 9_300_000 + idx, 1, from_cefr=level))  # eng -> spa
+        ara_pairs = _insert_cards(conn, 0, 5, 9_301_000, 1)  # ara -> spa
+        conn.commit()
+        response = client.post(
+            '/register_user',
+            json={'username': 'cefrdueuser', 'password': 'cefrduepassword'},
+        )
+        assert response.status_code == 200
+        account_id = client.get('/login/whoami').json()['id']
+        conn.executemany(
+            """
+            INSERT INTO card_user_state (
+                from_id, to_id, account_id, next_review, i_factor, ef_factor
+            ) VALUES (?, ?, ?, '2000-01-01 00:00:00', 1, 2.5)
+            """,
+            [(from_id, to_id, account_id) for from_id, to_id in pairs + ara_pairs],
+        )
+        conn.commit()
+
+        cards = client.post(
+            '/draw_cards',
+            json={'target_lang': 'spa', 'source_langs': ['eng', 'ara'], 'cefr_levels': ['B1']},
+        ).json()
+    finally:
+        conn.execute(
+            'DELETE FROM card_user_state WHERE account_id = (SELECT id FROM account_internal WHERE username = ?)',
+            ('cefrdueuser',),
+        )
+        conn.execute('DELETE FROM card WHERE from_id BETWEEN 9300000 AND 9302000')
+        conn.commit()
+        conn.close()
+
+    assert {card['from_id'] for card in cards} == {9_300_001, 9_301_000}
