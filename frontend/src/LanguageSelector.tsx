@@ -32,6 +32,9 @@ function LanguageSelector(props: Props) {
           setSrcLangs(langs.selected.src_langs)
           setTgtLang(langs.selected.tgt_lang)
         }
+        else if (langs.languages.some((l: Language) => l.iso693_3 === 'eng')) {
+          setSrcLangs(['eng'])
+        }
     }
     loadLanguageList()
   }, [props.loggedIn])
@@ -62,9 +65,13 @@ function LanguageSelector(props: Props) {
     () => [...languages].sort((a, b) => a.name.localeCompare(b.name)),
     [languages],
   )
-  const targetOptions = sortedLanguages
-    .filter(l => !srcLangs.includes(l.iso693_3))
-    .filter(l => l.name.toLowerCase().includes(targetSearch.trim().toLowerCase()) || l.iso693_3 === tgtLang)
+  const availableTargetLanguages = sortedLanguages.filter(l => !srcLangs.includes(l.iso693_3))
+  const filteredTargetOptions = availableTargetLanguages.filter(l =>
+    l.name.toLowerCase().includes(targetSearch.trim().toLowerCase())
+  )
+  const targetOptions = availableTargetLanguages.filter(
+    l => l.name.toLowerCase().includes(targetSearch.trim().toLowerCase()) || l.iso693_3 === tgtLang
+  )
   const knownOptions = sortedLanguages
     .filter(l => l.iso693_3 !== tgtLang)
     .filter(l => l.name.toLowerCase().includes(search.toLowerCase()))
@@ -92,6 +99,27 @@ function LanguageSelector(props: Props) {
           value={targetSearch}
           onChange={(e) => setTargetSearch(e.target.value)}
         />
+        {targetSearch.trim() !== '' &&
+          <div className="target-language-results" role="group" aria-label="Matching languages to exercise">
+            {filteredTargetOptions.length === 0 ?
+              <p className="target-language-empty">No matching languages</p>
+            :
+              filteredTargetOptions.map(l => (
+                <button
+                  key={l.iso693_3}
+                  type="button"
+                  className="target-language-option"
+                  onClick={() => {
+                    setTgtLang(l.iso693_3)
+                    setTargetSearch('')
+                  }}
+                >
+                  {l.name}
+                </button>
+              ))
+            }
+          </div>
+        }
         <select
           id="target-language"
           value={tgtLang || ''}
@@ -117,7 +145,11 @@ function LanguageSelector(props: Props) {
         />
         <div className="language-checkboxes">
           {knownOptions.map(l => (
-            <label key={l.iso693_3} className="language-checkbox">
+            <label
+              key={l.iso693_3}
+              className={`language-checkbox${l.iso693_3 === 'eng' ? ' preferred-language' : ''}`}
+              title={l.iso693_3 === 'eng' ? 'Common starting language' : undefined}
+            >
               <input
                 type="checkbox"
                 checked={srcLangs.includes(l.iso693_3)}

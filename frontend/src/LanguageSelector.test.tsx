@@ -7,7 +7,7 @@ vi.mock('axios')
 
 afterEach(cleanup)
 
-test('sorts target options and known languages alphabetically', async () => {
+test('defaults to English, highlights it, and sorts languages alphabetically', async () => {
   vi.mocked(axios.get).mockResolvedValue({
     data: {
       languages: [
@@ -23,15 +23,34 @@ test('sorts target options and known languages alphabetically', async () => {
   await waitFor(() => {
     expect(screen.getByRole('option', { name: 'Arabic' })).toBeInTheDocument()
   })
-  const options = screen.getAllByRole('option').map(option => option.textContent)
-  expect(options).toEqual(['Choose language to exercise', 'Arabic', 'English', 'German'])
+  const english = screen.getByRole('checkbox', { name: 'English' })
+  expect(english).toBeChecked()
+  expect(english.closest('label')).toHaveClass('preferred-language')
+  expect(screen.getByText('Selected: English')).toBeInTheDocument()
+  expect(screen.getByText(/CEFR levels/)).toBeInTheDocument()
+  expect(screen.getByText('CEFR level')).toBeInTheDocument()
 
-  const checkboxes = screen.getAllByRole('checkbox')
-  const knownLanguages = checkboxes.map(checkbox => checkbox.closest('label')?.textContent)
+  const knownLanguages = Array.from(document.querySelectorAll('.language-checkbox'))
+    .map(label => label.textContent)
+    .slice(0, 3)
   expect(knownLanguages).toEqual(['Arabic', 'English', 'German'])
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
+    'Choose language to exercise',
+    'Arabic',
+    'German',
+  ])
+
+  fireEvent.click(english)
+  expect(screen.queryByText('CEFR level')).not.toBeInTheDocument()
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
+    'Choose language to exercise',
+    'Arabic',
+    'English',
+    'German',
+  ])
 })
 
-test('filters target options with the language search box', async () => {
+test('shows filtered target languages as the search box is typed in', async () => {
   vi.mocked(axios.get).mockResolvedValue({
     data: {
       languages: [
@@ -47,17 +66,25 @@ test('filters target options with the language search box', async () => {
     expect(screen.getByRole('option', { name: 'Arabic' })).toBeInTheDocument()
   })
 
-  fireEvent.change(screen.getByLabelText('Search languages to exercise'), {
-    target: { value: 'ger' },
-  })
+  const search = screen.getByLabelText('Search languages to exercise')
+  fireEvent.change(search, { target: { value: 'ger' } })
 
   expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
     'Choose language to exercise',
     'German',
   ])
+  const germanResult = screen.getByRole('button', { name: 'German' })
+  fireEvent.click(germanResult)
+
+  expect(screen.getByLabelText('Language to exercise')).toHaveValue('deu')
+  expect(search).toHaveValue('')
+  expect(screen.queryByRole('button', { name: 'German' })).not.toBeInTheDocument()
+
+  fireEvent.change(search, { target: { value: 'zzz' } })
+  expect(screen.getByText('No matching languages')).toBeInTheDocument()
 })
 
-test('shows CEFR filter only for English and sends selected levels', async () => {
+test('shows CEFR filter for English and sends selected levels', async () => {
   const onSelected = vi.fn()
   vi.mocked(axios.get).mockResolvedValue({
     data: {
@@ -72,13 +99,9 @@ test('shows CEFR filter only for English and sends selected levels', async () =>
   await waitFor(() => {
     expect(screen.getByRole('option', { name: 'German' })).toBeInTheDocument()
   })
-  expect(screen.getByText(/CEFR levels/)).toBeInTheDocument()
-  expect(screen.queryByText('CEFR level')).not.toBeInTheDocument()
-
-  fireEvent.click(screen.getByRole('checkbox', { name: 'English' }))
   expect(screen.getByText('CEFR level')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'A1' }))
 
+  fireEvent.click(screen.getByRole('checkbox', { name: 'A1' }))
   fireEvent.change(screen.getByLabelText('Language to exercise'), {
     target: { value: 'deu' },
   })

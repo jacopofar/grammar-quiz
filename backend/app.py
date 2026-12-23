@@ -6,6 +6,7 @@ import zipfile
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from time import perf_counter
 
 from fastapi import FastAPI, status
 from fastapi.staticfiles import StaticFiles
@@ -29,8 +30,11 @@ from backend.rate_limit import rate_limiter
 
 config = get_config()
 
-logger = logging.getLogger()
-logger.setLevel(logging.DEBUG)
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s %(levelname)s %(name)s: %(message)s',
+)
+logger = logging.getLogger(__name__)
 
 # Maximum number of new cards and due/expired cards returned by a study draw.
 STUDY_BATCH_SIZE = 20
@@ -161,8 +165,19 @@ async def draw_cards(qr: QuizRequest, request: Request):
     The selection contains both old cards to renew and a given number of
     brand new cards.
     """
+    started = perf_counter()
     current_user = request.session.get('id', 1)
     cefr_levels = qr.cefr_levels if 'eng' in qr.source_langs else []
+    target_lang = qr.target_lang
+    source_langs = ','.join(qr.source_langs) or '(none)'
+    cefr_filter = ','.join(cefr_levels) or 'all'
+    logger.info(
+        'draw_cards requested: target=%s sources=%s cefr_levels=%s user=%s',
+        target_lang,
+        source_langs,
+        cefr_filter,
+        current_user,
+    )
     params = {
         'target_lang': qr.target_lang,
         'source_langs': json.dumps(qr.source_langs),
@@ -177,6 +192,15 @@ async def draw_cards(qr: QuizRequest, request: Request):
             cards_new = await fetch_all(conn, get_sql('draw_new_cards'), params)
             for card in cards_new:
                 decode_json_field(card, 'to_tokens')
+            logger.info(
+                'draw_cards retrieved: target=%s sources=%s cefr_levels=%s new=%d due=0 total=%d duration=%.3fs',
+                target_lang,
+                source_langs,
+                cefr_filter,
+                len(cards_new),
+                len(cards_new),
+                perf_counter() - started,
+            )
             return cards_new
 
         async with transaction(conn):
@@ -203,8 +227,18 @@ async def draw_cards(qr: QuizRequest, request: Request):
             expired_cards = await fetch_all(conn, get_sql('get_expired_cards'), params)
             for ec in expired_cards:
                 decode_json_field(ec, 'to_tokens')
-
-            return expired_cards + cards_new
+            result = expired_cards + cards_new
+            logger.info(
+                'draw_cards retrieved: target=%s sources=%s cefr_levels=%s new=%d due=%d total=%d duration=%.3fs',
+                target_lang,
+                source_langs,
+                cefr_filter,
+                len(cards_new),
+                len(expired_cards),
+                len(result),
+                perf_counter() - started,
+            )
+            return result
 
 
 class CardAnswer(BaseModel):

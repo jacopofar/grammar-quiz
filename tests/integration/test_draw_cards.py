@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 
@@ -20,6 +21,20 @@ def test_get_languages(client):
     # the codes are always 3 letters
     assert len(languages['languages'][0]['iso693_3']) == 3
     assert 'name' in languages['languages'][0]
+
+
+def test_draw_cards_logs_request_filter_and_result(client, caplog):
+    caplog.set_level(logging.INFO)
+
+    response = client.post(
+        '/draw_cards',
+        json={'target_lang': 'deu', 'source_langs': ['eng'], 'cefr_levels': ['A1']},
+    )
+
+    assert response.status_code == 200
+    assert 'draw_cards requested: target=deu sources=eng cefr_levels=A1 user=1' in caplog.text
+    assert 'draw_cards retrieved: target=deu sources=eng cefr_levels=A1' in caplog.text
+    assert 'new=0 due=0 total=0' in caplog.text
 
 
 def test_draw_cards(client):
