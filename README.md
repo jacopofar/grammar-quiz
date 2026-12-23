@@ -47,9 +47,14 @@ This runs `scripts/initial_setup.sh`, which:
 * extracts `scripts/base_forms.jsonl` and `scripts/inflections.jsonl`
 * downloads the Tatoeba `sentences.csv` and `links.csv` exports into `scripts/` when missing or older than 7 days,
   or reuses the existing one
+* estimates and caches CEFR levels for English sentences in `scripts/english_cefr.sqlite` using a separate Python
+  3.13 uv project with spaCy and `cefrpy` (unchanged sentences reuse the cache)
 * generates `scripts/universal_cards.jsonl` and `scripts/universal_cards.tsv`
 * applies pending SQLite migrations and populates `grammar_quiz.sqlite3` in the repository root (or the path in
   `SQLITE_DB_PATH`)
+
+The CEFR calculation is a long-running one-time step; later setup runs reuse cached sentence levels. See
+`scripts/build_cefr_levels/README.md` for details.
 
 Set `WIKTEXTRACT_PATH=/path/to/raw-wiktextract-data.jsonl.gz` to process an existing Wiktextract file instead of
 downloading and caching one, or set `SQLITE_DB_PATH=/path/to/database.sqlite3` to choose the database path. More

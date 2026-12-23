@@ -28,6 +28,11 @@ WHERE
   AND tl.iso693_3 = :target_lang
   AND cus.account_id IS NULL
   AND tro.account_id IS NULL
+  AND (
+      :filter_cefr = 0
+      OR fl.iso693_3 <> 'eng'
+      OR c.from_cefr IN (SELECT value FROM json_each(:cefr_levels))
+  )
 ORDER BY
     c.from_id,
     c.to_id

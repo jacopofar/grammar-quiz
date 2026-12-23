@@ -12,6 +12,9 @@ and can be later imported in a database or further processed.
 You need Python 3.11 or later and uv. The script also needs `base_forms.jsonl`, produced by the
 `build_lemma_dataset` step (or by `make initial-setup`). The script downloads `sentences.csv` and `links.csv`
 automatically when they are missing or older than 7 days, and reuses fresh copies otherwise.
+If `english_cefr.sqlite` from `build_cefr_levels` is present, English source cards receive a `from_cefr` level;
+pass `--cefr-levels PATH` to use a different cache file. `--download-tatoeba-only` downloads/caches the Tatoeba
+exports and exits.
 
 ## Word segmentation
 

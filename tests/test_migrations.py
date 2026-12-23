@@ -9,24 +9,27 @@ from backend.migrations import MIGRATIONS_DIR, apply_migrations
 def test_fresh_database_is_migrated_and_idempotent(tmp_path):
     db_path = tmp_path / 'fresh.sqlite3'
 
-    assert apply_migrations(db_path) == 2
-    assert apply_migrations(db_path) == 2
+    assert apply_migrations(db_path) == 3
+    assert apply_migrations(db_path) == 3
 
     conn = sqlite3.connect(db_path)
     try:
         version = conn.execute('PRAGMA user_version').fetchone()[0]
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         indexes = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+        card_columns = {row[1] for row in conn.execute('PRAGMA table_info(card)')}
         anonymous = conn.execute('SELECT COUNT(*) FROM account_internal WHERE id = 1').fetchone()[0]
     finally:
         conn.close()
 
-    assert version == 2
+    assert version == 3
     assert {'language', 'account', 'account_identity', 'card', 'revlog'} <= tables
     assert {
         'card_user_state_account_next_review_index',
         'revlog_account_review_time_index',
+        'card_from_lang_to_lang_index',
     } <= indexes
+    assert 'from_cefr' in card_columns
     assert 'revlog_account_id_index' not in indexes
     assert anonymous == 1
 

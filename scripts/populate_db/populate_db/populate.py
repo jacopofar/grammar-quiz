@@ -132,6 +132,7 @@ def create_staging_table(conn: sqlite3.Connection):
             from_txt     TEXT    NOT NULL,
             original_txt TEXT    NOT NULL,
             to_tokens    TEXT    NOT NULL,
+            from_cefr    TEXT,
             PRIMARY KEY (from_id, to_id)
         )
         """)
@@ -155,9 +156,9 @@ def ingest_cards_file(
     insert_sql = """
         INSERT INTO card_stg (
             from_lang, to_lang, from_id, to_id,
-            from_txt, original_txt, to_tokens
+            from_txt, original_txt, to_tokens, from_cefr
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """
     with open(jsonl_file, encoding='utf-8') as f:
         for idx, line in enumerate(f, start=1):
@@ -188,6 +189,9 @@ def ingest_cards_file(
                     stats.unsupported_languages[code] = stats.unsupported_languages.get(code, 0) + 1
                 continue
             try:
+                from_cefr = card.get('from_cefr')
+                if not isinstance(from_cefr, str):
+                    from_cefr = None
                 pending.append(
                     (
                         languages_ids[from_lang],
@@ -197,6 +201,7 @@ def ingest_cards_file(
                         card['from_txt'],
                         card['original_txt'],
                         json.dumps(card['resulting_tokens']),
+                        from_cefr,
                     )
                 )
             except KeyError as ke:
@@ -275,12 +280,16 @@ def merge_cards(conn: sqlite3.Connection) -> MergeStats:
             SET
                 from_txt     = s.from_txt,
                 original_txt = s.original_txt,
-                to_tokens    = s.to_tokens
+                to_tokens    = s.to_tokens,
+                from_cefr    = s.from_cefr
             FROM card_stg s
             WHERE
                 card.from_id = s.from_id
             AND card.to_id = s.to_id
-            AND (card.from_txt, card.to_tokens) <> (s.from_txt, s.to_tokens)
+            AND (
+                (card.from_txt, card.to_tokens) <> (s.from_txt, s.to_tokens)
+                OR card.from_cefr IS NOT s.from_cefr
+            )
             """)
         stats.updated = res.rowcount
         logger.info(f'Updated {stats.updated} cards')
@@ -288,11 +297,11 @@ def merge_cards(conn: sqlite3.Connection) -> MergeStats:
         res = conn.execute("""
             INSERT INTO card (
                 from_lang, to_lang, from_id, to_id,
-                from_txt, original_txt, to_tokens
+                from_txt, original_txt, to_tokens, from_cefr
             )
             SELECT
                 s.from_lang, s.to_lang, s.from_id, s.to_id,
-                s.from_txt, s.original_txt, s.to_tokens
+                s.from_txt, s.original_txt, s.to_tokens, s.from_cefr
             FROM card_stg s
             WHERE NOT EXISTS (
                 SELECT 1 FROM card c

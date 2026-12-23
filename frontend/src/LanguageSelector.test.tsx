@@ -56,3 +56,33 @@ test('filters target options with the language search box', async () => {
     'German',
   ])
 })
+
+test('shows CEFR filter only for English and sends selected levels', async () => {
+  const onSelected = vi.fn()
+  vi.mocked(axios.get).mockResolvedValue({
+    data: {
+      languages: [
+        { iso693_3: 'deu', name: 'German' },
+        { iso693_3: 'eng', name: 'English' },
+      ],
+    },
+  })
+
+  render(<LanguageSelector onSelected={onSelected} loggedIn={false} />)
+  await waitFor(() => {
+    expect(screen.getByRole('option', { name: 'German' })).toBeInTheDocument()
+  })
+  expect(screen.getByText(/CEFR levels/)).toBeInTheDocument()
+  expect(screen.queryByText('CEFR level')).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'English' }))
+  expect(screen.getByText('CEFR level')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'A1' }))
+
+  fireEvent.change(screen.getByLabelText('Language to exercise'), {
+    target: { value: 'deu' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Start learning!' }))
+
+  expect(onSelected).toHaveBeenCalledWith(['eng'], 'deu', ['A1'])
+})

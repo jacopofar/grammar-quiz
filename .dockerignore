@@ -5,6 +5,8 @@ scripts/*.jsonl
 scripts/*.tsv
 scripts/*.jsonl.gz
 scripts/*.part
+scripts/*.sqlite
+scripts/build_cefr_levels/.venv
 raw-wiktextract-data.*
 .grammar-quiz-import-*/
 sentences.*

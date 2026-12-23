@@ -79,6 +79,16 @@ span.expected-answer {
   margin-bottom: 0.5em;
 }
 
+.cefr-note {
+  margin-top: 0.4em;
+  color: rgba(0, 0, 0, 0.65);
+  font-size: 0.9em;
+}
+
+.cefr-checkboxes {
+  grid-template-columns: repeat(auto-fill, minmax(5em, 1fr));
+}
+
 .menu-dropdown-trigger {
   display: inline-flex;
   align-items: center;

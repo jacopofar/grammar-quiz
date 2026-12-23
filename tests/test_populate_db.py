@@ -30,6 +30,7 @@ def _card(
     from_txt: str = 'from text',
     from_lang: str = 'eng',
     to_lang: str = 'deu',
+    from_cefr: str | None = None,
 ) -> dict[str, Any]:
     return {
         'from_lang': from_lang,
@@ -39,6 +40,7 @@ def _card(
         'from_txt': from_txt,
         'original_txt': 'original text',
         'resulting_tokens': ['from', ' ', 'text'],
+        'from_cefr': from_cefr,
     }
 
 
@@ -125,7 +127,7 @@ def test_main_logs_import_summary_and_merge_counts(tmp_path, monkeypatch, caplog
     _write_cards(
         cards_path,
         [
-            _card(1, 2, from_txt='First changed'),
+            _card(1, 2, from_txt='First changed', from_cefr='A1'),
             _card(7, 8, from_txt='Third'),
         ],
     )
@@ -136,6 +138,6 @@ def test_main_logs_import_summary_and_merge_counts(tmp_path, monkeypatch, caplog
         '1 cards deleted, 0 rows skipped; 2 cards in database'
     ) in caplog.text
     conn = sqlite3.connect(db_path)
-    rows = conn.execute('SELECT from_id, from_txt FROM card ORDER BY from_id').fetchall()
+    rows = conn.execute('SELECT from_id, from_txt, from_cefr FROM card ORDER BY from_id').fetchall()
     conn.close()
-    assert rows == [(1, 'First changed'), (7, 'Third')]
+    assert rows == [(1, 'First changed', 'A1'), (7, 'Third', None)]

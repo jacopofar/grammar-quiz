@@ -16,6 +16,7 @@ scripts/*.jsonl
 scripts/*.tsv
 scripts/*.jsonl.gz
 scripts/*.part
+scripts/*.sqlite
 raw-wiktextract-data.jsonl*
 universal_cards.tsv
 universal_cards.jsonl
