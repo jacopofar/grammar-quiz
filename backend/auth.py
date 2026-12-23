@@ -1,5 +1,5 @@
 import logging
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import FastAPI, HTTPException
@@ -61,17 +61,28 @@ def log_sso_configuration(app: FastAPI) -> None:
             )
 
 
-def _redirect_uri(request: Request, endpoint: str) -> str:
-    redirect_uri = str(request.url_for(endpoint))
-    if 'X-Forwarded-Proto' in request.headers:
-        redirect_uri = redirect_uri.replace('http:', request.headers['X-Forwarded-Proto'] + ':', 1)
+def _external_origin(request: Request) -> str:
+    proto = request.headers.get('X-Forwarded-Proto', request.url.scheme).split(',')[0].strip()
+    host = request.headers.get('X-Forwarded-Host') or request.headers.get('Host') or request.url.netloc
+    return f'{proto}://{host}'
+
+
+def _app_base_path(request: Request) -> str:
+    referer = request.headers.get('Referer')
+    if referer:
+        referer_path = urlsplit(referer).path
+        if referer_path.endswith('/app'):
+            referer_path += '/'
+        if referer_path.endswith('/app/'):
+            return referer_path
     forwarded_prefix = request.headers.get('X-Forwarded-Prefix', '').strip('/')
     if forwarded_prefix:
-        parsed = urlsplit(redirect_uri)
-        redirect_uri = urlunsplit(
-            (parsed.scheme, parsed.netloc, f'/{forwarded_prefix}{parsed.path}', parsed.query, parsed.fragment)
-        )
-    return redirect_uri
+        return f'/{forwarded_prefix}/app/'
+    return '/app/'
+
+
+def _redirect_uri(request: Request, endpoint: str) -> str:
+    return f'{_external_origin(request)}{_app_base_path(request)}login/{endpoint}'
 
 
 async def _get_or_create_sso_account(provider: str, subject: str, email: str | None, display_name: str | None) -> int:
@@ -175,12 +186,14 @@ def attach_auth(app: FastAPI):
         return {provider: status['enabled'] for provider, status in app.state.sso_providers.items()}
 
     @app.get('/login/googlelogin')
+    @app.get('/app/login/googlelogin', include_in_schema=False)
     async def login(request: Request):
         if not app.state.sso_providers['google']['enabled']:
             raise HTTPException(status_code=503, detail='Google login is not configured')
         return await oauth.google.authorize_redirect(request, _redirect_uri(request, 'googleauth'))
 
     @app.get('/login/googleauth')
+    @app.get('/app/login/googleauth', include_in_schema=False)
     async def googleauth(request: Request):
         if not app.state.sso_providers['google']['enabled']:
             raise HTTPException(status_code=503, detail='Google login is not configured')
@@ -193,15 +206,17 @@ def attach_auth(app: FastAPI):
         email = user.get('email')
         display_name = user.get('given_name') or user.get('name') or email or 'Google user'
         await _complete_sso_login(request, 'google', str(user['sub']), email, display_name)
-        return RedirectResponse(url='../app/')
+        return RedirectResponse(url='../')
 
     @app.get('/login/discordlogin')
+    @app.get('/app/login/discordlogin', include_in_schema=False)
     async def discord_login(request: Request):
         if not app.state.sso_providers['discord']['enabled']:
             raise HTTPException(status_code=503, detail='Discord login is not configured')
         return await oauth.discord.authorize_redirect(request, _redirect_uri(request, 'discordauth'))
 
     @app.get('/login/discordauth')
+    @app.get('/app/login/discordauth', include_in_schema=False)
     async def discordauth(request: Request):
         if not app.state.sso_providers['discord']['enabled']:
             raise HTTPException(status_code=503, detail='Discord login is not configured')
@@ -214,7 +229,7 @@ def attach_auth(app: FastAPI):
             raise HTTPException(status_code=401, detail='Could not retrieve Discord user info')
         display_name = profile.get('global_name') or profile.get('username') or 'Discord user'
         await _complete_sso_login(request, 'discord', str(subject), profile.get('email'), display_name)
-        return RedirectResponse(url='../app/')
+        return RedirectResponse(url='../')
 
     @app.post('/login/logout')
     async def logout(request: Request):
