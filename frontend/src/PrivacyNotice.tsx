@@ -12,6 +12,7 @@ function PrivacyNotice() {
 
       <p>The data relative to the quiz interactions (for example which words were used to answer, and which answers were
       correct or not) may be published to allow research on grammar usage, but it will be without your personal user data.</p>
+      <p>You can always delete your account and download your own data from the settings. This is requested by GDPR but available to all users even outside the EU</p>
     </div>
   )
 }
