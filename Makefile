@@ -35,7 +35,7 @@ local-run-backend:
 
 .PHONY: run-bundled-backend
 run-bundled-backend: build-static-frontend
-	uv run uvicorn backend.app:app --host 0.0.0.0
+	uv run uvicorn backend.app:app --host 0.0.0.0 --port 8002
 
 
 .PHONY: local-run-frontend
