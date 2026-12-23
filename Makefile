@@ -33,6 +33,11 @@ local-run-backend:
 	uv run uvicorn backend.app:app --reload --host 0.0.0.0
 
 
+.PHONY: run-bundled-backend
+run-bundled-backend: build-static-frontend
+	uv run uvicorn backend.app:app --host 0.0.0.0
+
+
 .PHONY: local-run-frontend
 local-run-frontend:
 	cd frontend && \
