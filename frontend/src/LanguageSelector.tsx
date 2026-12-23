@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 
 interface Props {
@@ -48,8 +48,12 @@ function LanguageSelector(props: Props) {
     )
   }
 
-  const targetOptions = languages.filter(l => !srcLangs.includes(l.iso693_3))
-  const knownOptions = languages
+  const sortedLanguages = useMemo(
+    () => [...languages].sort((a, b) => a.name.localeCompare(b.name)),
+    [languages],
+  )
+  const targetOptions = sortedLanguages.filter(l => !srcLangs.includes(l.iso693_3))
+  const knownOptions = sortedLanguages
     .filter(l => l.iso693_3 !== tgtLang)
     .filter(l => l.name.toLowerCase().includes(search.toLowerCase()))
 
