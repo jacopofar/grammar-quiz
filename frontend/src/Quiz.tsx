@@ -164,6 +164,11 @@ function Quiz(props: Props) {
     const card = cards[cardIdx]
     return(
     <div>
+      <div role="status">
+        {card.repetition && (
+          <div className="ui info message">Try again! Your previous answer to this card was incorrect.</div>
+        )}
+      </div>
       <ClozeCard
         card={card}
         onAnswer={handleAnswer}
