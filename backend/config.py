@@ -2,9 +2,10 @@ import logging
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from dotenv import dotenv_values
-from pydantic import Field, PrivateAttr, ValidationError
+from pydantic import Field, PrivateAttr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Use uvicorn's configured logger so startup messages appear when serving the app.
@@ -25,12 +26,24 @@ class Config(BaseSettings):
     sso_discord_client_id: str | None = None
     sso_discord_secret: str | None = None
     secret_session_key: str
+    session_cookie_secure: bool = False
+    session_cookie_same_site: Literal['lax', 'strict', 'none'] = 'lax'
     login_rate_limit_attempts: int = Field(default=10, gt=0)
     login_rate_limit_window_seconds: int = Field(default=900, gt=0)
     registration_rate_limit_attempts: int = Field(default=10, gt=0)
     registration_rate_limit_window_seconds: int = Field(default=3600, gt=0)
 
     _sources: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    @field_validator('session_cookie_same_site', mode='before')
+    @classmethod
+    def _validate_same_site(cls, value: object, info: ValidationInfo) -> object:
+        if not isinstance(value, str):
+            return value
+        policy = value.lower()
+        if policy == 'none' and not info.data.get('session_cookie_secure'):
+            raise ValueError('SameSite=None requires SESSION_COOKIE_SECURE=true')
+        return policy
 
     @property
     def sources(self) -> dict[str, str]:
