@@ -148,7 +148,12 @@ def attach_auth(app: FastAPI):
 
     These endpoints allow for login, logout and session check
     """
-    app.add_middleware(SessionMiddleware, secret_key=config.secret_session_key)
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=config.secret_session_key,
+        https_only=config.session_cookie_secure,
+        same_site=config.session_cookie_same_site,
+    )
     provider_settings = _provider_settings()
     app.state.sso_providers = {
         provider: {
